@@ -59,3 +59,10 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - `src/server/MonetizationService.luau` handles game passes, developer products (with safe receipt processing) and timed boosts.
 - `src/server/MapKit.luau` and `LightingKit.luau` hold the world-building and lighting helpers.
 - `src/client/` has the HUD, shops, intro cinematic (`Cinematic.luau`) and UI kit (`UIKit.luau`).
+
+## v2 changes (graphics, UI and performance overhaul)
+
+- BUG FIX: the lava used to reach the floor a few seconds into each round and kill players before they could climb. Lava now waits below the floor for a 10-second countdown.
+- Summit light beam and floating crown mark the goal; volcano silhouettes with smoke, glowing floor cracks and heat shimmer on the lava.
+- New HUD: round chip, big countdown, lava distance meter, streak counter, tile menu, store with badges. Toasts never stack more than 4.
+- Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).

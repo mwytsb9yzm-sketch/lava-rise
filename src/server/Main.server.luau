@@ -74,7 +74,8 @@ local function value(className: string, name: string, initial: any)
 end
 local stateValue = value("StringValue", "State", "Intermission")
 local timeValue = value("IntValue", "TimeLeft", Config.Intermission)
-local lavaValue = value("NumberValue", "LavaHeight", -2)
+local lavaValue = value("NumberValue", "LavaHeight", -3)
+local graceValue = value("IntValue", "Grace", 0)
 local mapValue = value("StringValue", "Map", "")
 
 local template = Monetization.ExtendTemplate({
@@ -377,9 +378,13 @@ task.spawn(function()
 			if left <= 0 or not anyoneLeft() then
 				break
 			end
-			-- slow start, then speeds up (ease-in keeps the tension building)
-			local alpha = math.clamp(elapsed / Config.RoundTime, 0, 1)
-			local height = -2 + (lavaTarget + 2) * (alpha ^ 1.25) + lavaBonus
+			-- Grace period: the lava sits below the floor for the first seconds
+			-- so nobody dies before they can move. Then a slow start that speeds
+			-- up (ease-in keeps the tension building).
+			local climb = elapsed - Config.LavaGrace
+			local alpha = math.clamp(climb / (Config.RoundTime - Config.LavaGrace), 0, 1)
+			local height = climb < 0 and -3 or (-3 + (lavaTarget + 3) * (alpha ^ 1.25) + lavaBonus)
+			graceValue.Value = math.max(0, math.ceil(-climb))
 			height = math.min(height, lavaTarget + 4)
 			Arena.setLava(arena, height)
 			lavaValue.Value = height
@@ -434,8 +439,9 @@ task.spawn(function()
 				p:LoadCharacter()
 			end
 		end
-		Arena.setLava(arena, -2)
-		lavaValue.Value = -2
+		Arena.setLava(arena, -3)
+		lavaValue.Value = -3
+		graceValue.Value = 0
 	end
 end)
 

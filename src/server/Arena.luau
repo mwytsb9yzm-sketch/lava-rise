@@ -130,6 +130,40 @@ function Arena.build(seed: number)
 		MapKit.part({ Size = Vector3.new(w[3], 300, w[4]), Position = Vector3.new(w[1], 150, w[2]), Transparency = 1, Parent = f })
 	end
 	local top = Maps[name](rng)
+
+	-- Summit beacon: a tall light shaft marks the goal from anywhere in the arena
+	-- (leading light: players read "go up there" without any text).
+	local marker = MapKit.part({ Name = "TopMarker", Size = Vector3.new(4, 0.2, 4), Position = top - Vector3.new(0, 2.8, 0), Transparency = 1, CanCollide = false, CanTouch = false, Parent = f })
+	MapKit.beam(top - Vector3.new(0, 2, 0), top + Vector3.new(0, 90, 0), Color3.fromRGB(255, 220, 140), 6, 0.55, f)
+	local crown = MapKit.neon({ Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.4, 2.4), Position = top + Vector3.new(0, 3, 0), Color = Color3.fromRGB(255, 225, 150), CanCollide = false, Parent = f }, 2, 24)
+	MapKit.bob(crown, 0.8, 0)
+	MapKit.spinner(crown, Vector3.new(0, 1.2, 0))
+	marker:SetAttribute("Summit", true)
+
+	-- Background: distant volcano silhouettes outside the arena walls, lit from
+	-- below by the same orange so the whole frame shares one colour story.
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local d = rng:NextNumber(170, 230)
+		local h = rng:NextNumber(70, 140)
+		MapKit.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(h * 1.6, h * 2, h * 1.6), Position = Vector3.new(math.cos(a) * d, -h * 0.35, math.sin(a) * d), Color = Color3.fromRGB(35, 26, 30), Material = Enum.Material.Basalt, CanCollide = false, CastShadow = false, Parent = f })
+		if i % 3 == 0 then
+			local vent = MapKit.part({ Size = Vector3.new(10, 1, 10), Position = Vector3.new(math.cos(a) * d, h * 0.62, math.sin(a) * d), Transparency = 1, CanCollide = false, Parent = f })
+			MapKit.particles(vent, Color3.fromRGB(70, 55, 60), 6, {
+				Lifetime = NumberRange.new(6, 9),
+				Speed = NumberRange.new(6, 10),
+				EmissionDirection = Enum.NormalId.Top,
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 30) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+				LightEmission = 0,
+			})
+		end
+	end
+	-- floor: cracked basalt with glowing seams so the ground already feels hot
+	for _ = 1, 18 do
+		local len = rng:NextNumber(10, 30)
+		MapKit.part({ Size = Vector3.new(0.6, 0.1, len), CFrame = CFrame.new(rng:NextNumber(-55, 55), 0.04, rng:NextNumber(-55, 55)) * CFrame.Angles(0, rng:NextNumber(0, 3.14), 0), Color = EMBER, Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false, Parent = f })
+	end
 	local spawns = {}
 	for i = 1, 12 do
 		local a = i / 12 * math.pi * 2
@@ -139,15 +173,24 @@ function Arena.build(seed: number)
 	local lava = MapKit.part({
 		Name = "Lava",
 		Size = Vector3.new(136, 4, 136),
-		Position = Vector3.new(0, -4, 0),
+		Position = Vector3.new(0, -5, 0),
 		Color = Color3.fromRGB(255, 90, 20),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = f,
 	})
-	local crust = MapKit.part({ Size = Vector3.new(136, 0.4, 136), Position = Vector3.new(0, -1.9, 0), Color = Color3.fromRGB(255, 160, 60), Material = Enum.Material.CrackedLava, Transparency = 0.2, CanCollide = false, Parent = f })
+	local crust = MapKit.part({ Size = Vector3.new(136, 0.4, 136), Position = Vector3.new(0, -2.9, 0), Color = Color3.fromRGB(255, 160, 60), Material = Enum.Material.CrackedLava, Transparency = 0.2, CanCollide = false, Parent = f })
 	local light = MapKit.light(lava, "Surface", Color3.fromRGB(255, 120, 40), 3, 60, { Face = Enum.NormalId.Top, Angle = 90 })
 	MapKit.particles(crust, Color3.fromRGB(255, 170, 60), 60, { EmissionDirection = Enum.NormalId.Top, Speed = NumberRange.new(4, 10), SpreadAngle = Vector2.new(20, 20), Lifetime = NumberRange.new(1, 2.5) })
+	-- heat shimmer: big faint warm puffs riding on the surface
+	MapKit.particles(crust, Color3.fromRGB(255, 120, 60), 8, {
+		EmissionDirection = Enum.NormalId.Top,
+		Speed = NumberRange.new(1, 3),
+		Lifetime = NumberRange.new(2, 3),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 14) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(1, 1) }),
+		LightEmission = 0.6,
+	})
 	return {
 		Name = name,
 		Lava = lava,

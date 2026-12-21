@@ -8,6 +8,7 @@ Config.StudioOwnsAllPasses = false
 Config.Intermission = 15
 Config.RoundTime = 100
 Config.LavaTop = 125
+Config.LavaGrace = 10 -- seconds the lava waits below the floor so everyone can start climbing
 Config.EventEvery = 22
 
 Config.SurviveCoins = 40
