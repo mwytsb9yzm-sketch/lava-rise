@@ -1,0 +1,61 @@
+# Lava Rise
+
+Round-based survival. Each round picks one of three maps (Spiral Tower, Sky Islands, Pillar City) and the lava rises faster and faster. Random events (meteor shower, low gravity, lava surge, speed rush) keep rounds chaotic. Survive for coins and streak bonuses.
+
+## What's in this folder
+
+- `LavaRise.rbxlx` is the place file. Open it in Roblox Studio with **File > Open from File**.
+- `src/` holds all the code, as a [Rojo](https://rojo.space) project (`default.project.json`). Use it to keep the code in this repository and sync it into Studio with `rojo serve`.
+- The map, lighting and UI are all built by code when the game starts, so press **Play** to see the world. In Edit mode the place looks empty.
+
+## Setup (about 15 minutes)
+
+1. Open `LavaRise.rbxlx` in Roblox Studio, then **File > Publish to Roblox** as a new experience.
+2. **Game Settings > Security**: turn on **Enable Studio Access to API Services**, so saving works in Studio.
+3. In the [Creator Hub](https://create.roblox.com), open the experience, go to **Monetization**, and create these Game Passes and Developer Products. The prices below are suggestions.
+4. Paste each ID into `ReplicatedStorage > Shared > Config` (`src/shared/Config.luau`). Any item left at `0` shows "not set up yet" instead of a purchase prompt.
+5. To test pass perks in Studio, set `Config.StudioOwnsAllPasses = true`. Set it back to `false` before publishing.
+6. Make an icon and thumbnails. The intro camera shots are good places to take screenshots from.
+7. Max players: 16-24.
+
+### Game Passes
+| Config key | Name | Suggested price |
+| --- | --- | --- |
+| `VIP` | VIP | R$ 249 |
+| `DoubleCoins` | 2x Coins | R$ 199 |
+| `GravityCoil` | Gravity Coil | R$ 149 |
+| `SpeedCoil` | Speed Coil | R$ 119 |
+| `LavaWalker` | Lava Walker | R$ 299 |
+
+### Developer Products
+| Config key | Name | Suggested price |
+| --- | --- | --- |
+| `Revive` | Revive | R$ 25 |
+| `MeteorShower` | Meteor Shower! | R$ 39 |
+| `LowGravity` | Low Gravity! | R$ 29 |
+| `CoinsSmall` | 400 Coins | R$ 35 |
+| `CoinsLarge` | 3,000 Coins | R$ 199 |
+
+## Lighting
+
+- The lava is the key light: a surface light lights everything from below and gets brighter as it rises
+- Orange lava against a violet dusk sky (a complementary palette)
+- Screen tint heats up as the lava gets closer to you
+- Players can buy server-wide events (Meteor Shower, Low Gravity), which are fun to buy and fun for everyone
+
+Lighting Technology is set to **Future** in the place file. Each zone's colour grade and the intro shots are set in the server code, so they're easy to tweak.
+
+## Before you advertise (from the top Roblox dev videos)
+
+- Playtest with friends and fix the bugs first. Roblox judges a game partly on its first ad results.
+- Test on a phone (Studio: **Test > Device**). Mobile problems are the top cause of dislikes.
+- Ads: try a few days at a small daily budget, then watch Day 1 / Day 7 retention and average play time in Analytics before spending more.
+- Update quickly while the game is growing.
+
+## Code map
+
+- `src/server/Main.server.luau` sets up lighting, data, the game loop and purchase handling.
+- `src/server/DataService.luau` handles saving (retries, autosave, shutdown save, and never overwrites a save that failed to load).
+- `src/server/MonetizationService.luau` handles game passes, developer products (with safe receipt processing) and timed boosts.
+- `src/server/MapKit.luau` and `LightingKit.luau` hold the world-building and lighting helpers.
+- `src/client/` has the HUD, shops, intro cinematic (`Cinematic.luau`) and UI kit (`UIKit.luau`).

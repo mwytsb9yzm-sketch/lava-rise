@@ -1,0 +1,2699 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <token name="Technology">4</token>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[-- Lava Rise — configuration.
+local Config = {}
+
+Config.GameName = "Lava Rise"
+Config.DataStore = "LavaRise_v1"
+Config.StudioOwnsAllPasses = false
+
+Config.Intermission = 15
+Config.RoundTime = 100
+Config.LavaTop = 125
+Config.EventEvery = 22
+
+Config.SurviveCoins = 40
+Config.StreakBonus = 10 -- extra coins per consecutive survival (max 10 streak)
+
+Config.GamePasses = {
+	VIP = 0,
+	DoubleCoins = 0,
+	GravityCoil = 0,
+	SpeedCoil = 0,
+	LavaWalker = 0, -- survive one lava touch per round
+}
+
+Config.PassInfo = {
+	VIP = { Title = "VIP", Desc = "2x coins, VIP tag, golden trail", Price = 249, Color = Color3.fromRGB(255, 205, 70) },
+	DoubleCoins = { Title = "2x Coins", Desc = "Double coins forever", Price = 199, Color = Color3.fromRGB(255, 220, 90) },
+	GravityCoil = { Title = "Gravity Coil", Desc = "Jump much higher while held", Price = 149, Color = Color3.fromRGB(170, 120, 255) },
+	SpeedCoil = { Title = "Speed Coil", Desc = "Run 50% faster while held", Price = 119, Color = Color3.fromRGB(90, 200, 255) },
+	LavaWalker = { Title = "Lava Walker", Desc = "Survive one lava touch every round", Price = 299, Color = Color3.fromRGB(255, 120, 40) },
+}
+
+Config.Products = {
+	Revive = 0,
+	MeteorShower = 0, -- start a meteor shower for the whole server
+	LowGravity = 0, -- start low gravity for the whole server
+	CoinsSmall = 0,
+	CoinsLarge = 0,
+}
+
+Config.ProductInfo = {
+	Revive = { Title = "Revive", Desc = "Respawn on the highest platform", Price = 25, Color = Color3.fromRGB(120, 230, 140) },
+	MeteorShower = { Title = "Meteor Shower!", Desc = "Rain meteors on everyone (next round if waiting)", Price = 39, Color = Color3.fromRGB(255, 100, 60) },
+	LowGravity = { Title = "Low Gravity!", Desc = "Make the whole server float", Price = 29, Color = Color3.fromRGB(150, 140, 255) },
+	CoinsSmall = { Title = "400 Coins", Desc = "Unlock trails faster", Price = 35, Color = Color3.fromRGB(255, 220, 90) },
+	CoinsLarge = { Title = "3,000 Coins", Desc = "Best value", Price = 199, Color = Color3.fromRGB(255, 190, 60) },
+}
+
+Config.Trails = {
+	{ Name = "Smoke", Cost = 0, A = Color3.fromRGB(200, 200, 210), B = Color3.fromRGB(80, 80, 90) },
+	{ Name = "Ember", Cost = 120, A = Color3.fromRGB(255, 200, 80), B = Color3.fromRGB(255, 60, 20) },
+	{ Name = "Frost", Cost = 300, A = Color3.fromRGB(220, 250, 255), B = Color3.fromRGB(80, 180, 255) },
+	{ Name = "Venom", Cost = 600, A = Color3.fromRGB(190, 255, 90), B = Color3.fromRGB(40, 160, 60) },
+	{ Name = "Plasma", Cost = 1000, A = Color3.fromRGB(255, 120, 255), B = Color3.fromRGB(110, 60, 255) },
+	{ Name = "Obsidian", Cost = 1800, A = Color3.fromRGB(255, 90, 40), B = Color3.fromRGB(15, 10, 15) },
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Format</string>
+          <string name="Source"><![CDATA[-- Format: short numbers (1.2K, 3.4M) and countdown times.
+local Format = {}
+
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+function Format.short(n: number): string
+	n = math.floor(n or 0)
+	local negative = n < 0
+	n = math.abs(n)
+	local i = 1
+	local value = n
+	while value >= 1000 and i < #SUFFIXES do
+		value /= 1000
+		i += 1
+	end
+	local text
+	if i == 1 then
+		text = tostring(math.floor(value))
+	elseif value < 10 then
+		text = string.format("%.2f", math.floor(value * 100) / 100) .. SUFFIXES[i]
+	elseif value < 100 then
+		text = string.format("%.1f", math.floor(value * 10) / 10) .. SUFFIXES[i]
+	else
+		text = tostring(math.floor(value)) .. SUFFIXES[i]
+	end
+	return (negative and "-" or "") .. text
+end
+
+function Format.time(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local h = math.floor(seconds / 3600)
+	local m = math.floor((seconds % 3600) / 60)
+	local s = seconds % 60
+	if h > 0 then
+		return string.format("%d:%02d:%02d", h, m, s)
+	end
+	return string.format("%d:%02d", m, s)
+end
+
+return Format
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Net</string>
+          <string name="Source"><![CDATA[-- Net: one place to create/find RemoteEvents and RemoteFunctions by name.
+-- Server creates them on demand; clients wait for them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Net = {}
+
+local folder: Folder? = nil
+
+local function getFolder(): Folder
+	if folder then
+		return folder
+	end
+	if RunService:IsServer() then
+		local existing = ReplicatedStorage:FindFirstChild("Net")
+		if not existing then
+			existing = Instance.new("Folder")
+			existing.Name = "Net"
+			existing.Parent = ReplicatedStorage
+		end
+		folder = existing :: Folder
+	else
+		folder = ReplicatedStorage:WaitForChild("Net") :: Folder
+	end
+	return folder :: Folder
+end
+
+local function get(name: string, className: string): Instance
+	local f = getFolder()
+	local inst = f:FindFirstChild(name)
+	if inst then
+		return inst
+	end
+	if RunService:IsServer() then
+		inst = Instance.new(className)
+		inst.Name = name
+		inst.Parent = f
+		return inst
+	end
+	return f:WaitForChild(name)
+end
+
+function Net.event(name: string): RemoteEvent
+	return get(name, "RemoteEvent") :: RemoteEvent
+end
+
+function Net.func(name: string): RemoteFunction
+	return get(name, "RemoteFunction") :: RemoteFunction
+end
+
+return Net
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="6">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="7">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">Arena</string>
+          <string name="Source"><![CDATA[-- Arena: builds one of three maps each round and runs the rising lava.
+-- Lighting: the lava is the key light. A huge surface light on its top edge
+-- lights every platform from below, and it gets brighter as it rises, so
+-- the light itself tells you the danger is closing in.
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local MapKit = require(script.Parent.MapKit)
+
+local Arena = {}
+
+local ROCK = Color3.fromRGB(60, 50, 55)
+local BASALT = Color3.fromRGB(40, 34, 40)
+local EMBER = Color3.fromRGB(255, 110, 40)
+
+local folder: Folder? = nil
+local current: Folder
+
+local function rockPart(props)
+	props.Parent = current
+	props.Material = props.Material or Enum.Material.Basalt
+	props.Color = props.Color or ROCK
+	return MapKit.part(props)
+end
+
+local function glowEdge(cf: CFrame, size: Vector3)
+	local e = MapKit.neon({ Size = Vector3.new(size.X + 0.2, 0.2, size.Z + 0.2), CFrame = cf * CFrame.new(0, size.Y / 2, 0), Color = EMBER, Transparency = 0.3, CanCollide = false, Parent = current }, 0)
+	e.CastShadow = false
+end
+
+local Maps = {}
+
+function Maps.SpiralTower(rng: Random): Vector3
+	rockPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(150, 12, 12), CFrame = CFrame.new(0, 70, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = BASALT })
+	local angle = 0
+	local y = 4
+	local top = Vector3.new(0, 4, 0)
+	for i = 1, 44 do
+		local radius = 14 + math.sin(i * 0.7) * 2
+		local cf = CFrame.Angles(0, angle, 0) * CFrame.new(0, y, -radius)
+		local size = Vector3.new(7, 1.2, 6)
+		rockPart({ Size = size, CFrame = cf })
+		if i % 3 == 0 then
+			glowEdge(cf, size)
+		end
+		top = cf.Position
+		angle += math.rad(24 + rng:NextNumber(-4, 4))
+		y += 3.1
+	end
+	rockPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 16, 16), CFrame = CFrame.new(0, y + 1, 0) * CFrame.Angles(0, 0, math.rad(90)) })
+	return Vector3.new(0, y + 3, 0)
+end
+
+function Maps.SkyIslands(rng: Random): Vector3
+	local pos = Vector3.new(0, 3, 0)
+	local best = pos
+	for i = 1, 55 do
+		local r = rng:NextNumber(5, 9)
+		local cf = CFrame.new(pos)
+		rockPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, r * 2, r * 2), CFrame = cf * CFrame.Angles(0, 0, math.rad(90)) })
+		rockPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(r * 1.6, r * 1.4, r * 1.6), CFrame = cf * CFrame.new(0, -r * 0.6, 0), Color = BASALT, CanCollide = false })
+		if i % 4 == 0 then
+			local crystal = MapKit.neon({ Size = Vector3.new(1, 4, 1), CFrame = cf * CFrame.new(rng:NextNumber(-r / 2, r / 2), 3, rng:NextNumber(-r / 2, r / 2)) * CFrame.Angles(0.2, rng:NextNumber(0, 6), 0.2), Color = Color3.fromRGB(255, 160, 60), CanCollide = false, Parent = current }, 1.5, 14)
+			crystal.CastShadow = false
+		end
+		best = pos
+		-- random walk upward, staying inside the arena
+		local dir = rng:NextNumber(0, math.pi * 2)
+		local step = rng:NextNumber(9, 13)
+		local nextPos = pos + Vector3.new(math.cos(dir) * step, rng:NextNumber(1.5, 3.2), math.sin(dir) * step)
+		if Vector3.new(nextPos.X, 0, nextPos.Z).Magnitude > 50 then
+			nextPos = Vector3.new(nextPos.X * 0.4, nextPos.Y, nextPos.Z * 0.4)
+		end
+		pos = nextPos
+	end
+	return best + Vector3.new(0, 4, 0)
+end
+
+function Maps.PillarCity(rng: Random): Vector3
+	local tallest = Vector3.new(0, 10, 0)
+	local heights = {}
+	for gx = -2, 2 do
+		for gz = -2, 2 do
+			local h = 10 + (math.abs(gx) + math.abs(gz)) * -4 + 60 + rng:NextNumber(-12, 12) + ((gx == 0 and gz == 0) and 50 or 0)
+			h = math.max(12, h)
+			local pos = Vector3.new(gx * 20, h / 2, gz * 20)
+			rockPart({ Size = Vector3.new(11, h, 11), Position = pos, Color = Color3.fromRGB(55, 48, 60), Material = Enum.Material.Slate })
+			-- glowing windows
+			for k = 1, math.floor(h / 10) do
+				local w = MapKit.neon({ Size = Vector3.new(11.2, 0.6, 4), Position = Vector3.new(pos.X, k * 9, pos.Z), Color = Color3.fromRGB(255, 170, 90), Transparency = 0.4, CanCollide = false, Parent = current }, 0)
+				w.CastShadow = false
+			end
+			local truss = Instance.new("TrussPart")
+			truss.Anchored = true
+			truss.Size = Vector3.new(2, h, 2)
+			truss.CFrame = CFrame.new(pos.X + 6.5, h / 2, pos.Z)
+			truss.Color = Color3.fromRGB(80, 70, 70)
+			truss.Parent = current
+			heights[gx .. "," .. gz] = h
+			if h > tallest.Y then
+				tallest = Vector3.new(pos.X, h + 3, pos.Z)
+			end
+		end
+	end
+	-- planks between neighbouring rooftops
+	for gx = -2, 1 do
+		for gz = -2, 2 do
+			local h = math.min(heights[gx .. "," .. gz], heights[(gx + 1) .. "," .. gz])
+			if rng:NextNumber() < 0.6 then
+				rockPart({ Size = Vector3.new(10, 0.8, 3), Position = Vector3.new(gx * 20 + 10, h, gz * 20), Color = Color3.fromRGB(110, 80, 60), Material = Enum.Material.WoodPlanks })
+			end
+		end
+	end
+	return tallest
+end
+
+local MAP_NAMES = { "SpiralTower", "SkyIslands", "PillarCity" }
+Arena.MapNames = MAP_NAMES
+
+function Arena.build(seed: number)
+	if folder then
+		folder:Destroy()
+	end
+	local f = MapKit.folder("Arena", workspace)
+	folder = f
+	current = f
+	local rng = Random.new(seed)
+	local name = MAP_NAMES[rng:NextInteger(1, #MAP_NAMES)]
+	-- arena floor & invisible walls
+	rockPart({ Size = Vector3.new(130, 2, 130), Position = Vector3.new(0, -1, 0), Color = BASALT })
+	for _, w in { { 0, 66, 130, 2 }, { 0, -66, 130, 2 }, { 66, 0, 2, 130 }, { -66, 0, 2, 130 } } do
+		MapKit.part({ Size = Vector3.new(w[3], 300, w[4]), Position = Vector3.new(w[1], 150, w[2]), Transparency = 1, Parent = f })
+	end
+	local top = Maps[name](rng)
+	local spawns = {}
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		table.insert(spawns, Vector3.new(math.cos(a) * 40, 4, math.sin(a) * 40))
+	end
+
+	local lava = MapKit.part({
+		Name = "Lava",
+		Size = Vector3.new(136, 4, 136),
+		Position = Vector3.new(0, -4, 0),
+		Color = Color3.fromRGB(255, 90, 20),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = f,
+	})
+	local crust = MapKit.part({ Size = Vector3.new(136, 0.4, 136), Position = Vector3.new(0, -1.9, 0), Color = Color3.fromRGB(255, 160, 60), Material = Enum.Material.CrackedLava, Transparency = 0.2, CanCollide = false, Parent = f })
+	local light = MapKit.light(lava, "Surface", Color3.fromRGB(255, 120, 40), 3, 60, { Face = Enum.NormalId.Top, Angle = 90 })
+	MapKit.particles(crust, Color3.fromRGB(255, 170, 60), 60, { EmissionDirection = Enum.NormalId.Top, Speed = NumberRange.new(4, 10), SpreadAngle = Vector2.new(20, 20), Lifetime = NumberRange.new(1, 2.5) })
+	return {
+		Name = name,
+		Lava = lava,
+		Crust = crust,
+		Light = light,
+		Top = top,
+		Spawns = spawns,
+		Folder = f,
+	}
+end
+
+-- Set lava surface height (y of its top).
+function Arena.setLava(arena, height: number)
+	arena.Lava.Position = Vector3.new(0, height - 2, 0)
+	arena.Crust.Position = Vector3.new(0, height + 0.1, 0)
+	arena.Light.Brightness = 2 + height / Config.LavaTop * 4
+end
+
+return Arena
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">DataService</string>
+          <string name="Source"><![CDATA[-- DataService: loads, caches, syncs and saves player data.
+-- * Retries DataStore calls, autosaves, and saves on leave / shutdown.
+-- * If a player's data cannot be loaded, they are kicked instead of being
+--   given blank data (which would overwrite their real save).
+-- * Every change is pushed to that player's client through the "DataSync" remote.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+
+local DataService = {}
+DataService.Template = {}
+DataService.Profiles = {} :: { [Player]: { [string]: any } }
+DataService.Loaded = Instance.new("BindableEvent") -- (player, data)
+DataService.Changed = Instance.new("BindableEvent") -- (player, key, value)
+DataService.Leaderstats = {} :: { string } -- keys shown on the leaderboard
+DataService.NoSave = {} :: { [Player]: boolean }
+
+local store: DataStore? = nil
+local syncRemote: RemoteEvent
+local AUTOSAVE_SECONDS = 120
+local RETRIES = 4
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in value do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+DataService.deepCopy = deepCopy
+
+local function reconcile(data: { [any]: any }, template: { [any]: any })
+	for k, v in template do
+		if data[k] == nil then
+			data[k] = deepCopy(v)
+		elseif type(v) == "table" and type(data[k]) == "table" then
+			reconcile(data[k], v)
+		end
+	end
+end
+
+local function keyFor(player: Player): string
+	return "u_" .. player.UserId
+end
+
+local function withRetries(fn: () -> any): (boolean, any)
+	local lastErr
+	for attempt = 1, RETRIES do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		lastErr = result
+		task.wait(attempt)
+	end
+	return false, lastErr
+end
+
+local function buildLeaderstats(player: Player, data)
+	if #DataService.Leaderstats == 0 then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	for _, key in DataService.Leaderstats do
+		local v = Instance.new("NumberValue")
+		v.Name = key
+		v.Value = tonumber(data[key]) or 0
+		v.Parent = folder
+	end
+	folder.Parent = player
+end
+
+local function updateLeaderstat(player: Player, key: string, value: any)
+	local folder = player:FindFirstChild("leaderstats")
+	local v = folder and folder:FindFirstChild(key)
+	if v and type(value) == "number" then
+		(v :: NumberValue).Value = value
+	end
+end
+
+local function load(player: Player)
+	local data
+	if store then
+		local ok, result = withRetries(function()
+			return (store :: DataStore):GetAsync(keyFor(player))
+		end)
+		if not ok then
+			warn("[DataService] Could not load data for", player.Name, result)
+			if RunService:IsStudio() then
+				-- Studio without API access: play with temporary data, never save it.
+				warn("[DataService] Using temporary data in Studio (enable API access to test saving).")
+				DataService.NoSave[player] = true
+				result = nil
+			else
+				player:Kick("We couldn't load your save right now. Please rejoin in a minute — your progress is safe.")
+				return
+			end
+		end
+		data = result
+	end
+	if type(data) ~= "table" then
+		data = deepCopy(DataService.Template)
+		data.FirstJoin = os.time()
+	end
+	reconcile(data, DataService.Template)
+	data.LastJoin = os.time()
+	if not player.Parent then
+		return
+	end
+	DataService.Profiles[player] = data
+	buildLeaderstats(player, data)
+	syncRemote:FireClient(player, "__all", data)
+	DataService.Loaded:Fire(player, data)
+end
+
+function DataService.Save(player: Player): boolean
+	local data = DataService.Profiles[player]
+	if not data or not store or DataService.NoSave[player] then
+		return data ~= nil
+	end
+	local ok, err = withRetries(function()
+		(store :: DataStore):UpdateAsync(keyFor(player), function()
+			return data
+		end)
+	end)
+	if not ok then
+		warn("[DataService] Save failed for", player.Name, err)
+	end
+	return ok
+end
+
+function DataService.Get(player: Player)
+	return DataService.Profiles[player]
+end
+
+function DataService.WaitFor(player: Player, timeout: number?)
+	local deadline = os.clock() + (timeout or 30)
+	while player.Parent and not DataService.Profiles[player] and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	return DataService.Profiles[player]
+end
+
+-- Set a top-level key and tell the client.
+function DataService.Set(player: Player, key: string, value: any)
+	local data = DataService.Profiles[player]
+	if not data then
+		return
+	end
+	data[key] = value
+	updateLeaderstat(player, key, value)
+	syncRemote:FireClient(player, key, value)
+	DataService.Changed:Fire(player, key, value)
+end
+
+function DataService.Increment(player: Player, key: string, amount: number): number?
+	local data = DataService.Profiles[player]
+	if not data then
+		return nil
+	end
+	local new = (tonumber(data[key]) or 0) + amount
+	DataService.Set(player, key, new)
+	return new
+end
+
+-- Re-send a table key after editing it in place (e.g. data.Owned.Pet = true).
+function DataService.Touch(player: Player, key: string)
+	local data = DataService.Profiles[player]
+	if data then
+		DataService.Set(player, key, data[key])
+	end
+end
+
+function DataService.Init(storeName: string, template: { [string]: any }, leaderstats: { string }?)
+	DataService.Template = template
+	DataService.Leaderstats = leaderstats or {}
+	syncRemote = Net.event("DataSync")
+	Net.func("GetData").OnServerInvoke = function(player)
+		return DataService.WaitFor(player, 20)
+	end
+
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(storeName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[DataService] DataStores unavailable. In Studio, turn on Game Settings > Security > Enable Studio Access to API Services. Using temporary data.")
+	end
+
+	Players.PlayerAdded:Connect(load)
+	for _, p in Players:GetPlayers() do
+		task.spawn(load, p)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		DataService.Save(player)
+		DataService.Profiles[player] = nil
+		DataService.NoSave[player] = nil
+	end)
+
+	game:BindToClose(function()
+		if RunService:IsStudio() and not store then
+			return
+		end
+		local pending = 0
+		for _, p in Players:GetPlayers() do
+			pending += 1
+			task.spawn(function()
+				DataService.Save(p)
+				pending -= 1
+			end)
+		end
+		local deadline = os.clock() + 25
+		while pending > 0 and os.clock() < deadline do
+			task.wait(0.2)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for _, p in Players:GetPlayers() do
+				task.spawn(DataService.Save, p)
+			end
+		end
+	end)
+end
+
+return DataService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">LightingKit</string>
+          <string name="Source"><![CDATA[-- LightingKit: film-style lighting presets.
+--
+-- Principles borrowed from film and animation lighting:
+--  * Key / fill / rim: one strong motivated key (sun, lava, neon), a soft
+--    coloured fill from the sky (Ambient/OutdoorAmbient), and rim light from
+--    practical lights placed behind subjects so silhouettes pop.
+--  * Colour contrast: warm key against a cool fill (orange/teal, gold/purple)
+--    is the most-used palette in modern films because skin and props read
+--    clearly against it.
+--  * Atmospheric perspective: haze makes far things lighter and bluer, which
+--    gives depth and pushes the eye to the sharp, saturated foreground.
+--  * Focal glow: Bloom only on the brightest neon so objectives and shops glow
+--    and pull the eye; everything else stays slightly darker.
+--  * Grade, don't flatten: gentle contrast and saturation boost, never pure
+--    black shadows (kids' games need readable silhouettes).
+local Lighting = game:GetService("Lighting")
+
+local LightingKit = {}
+
+local function ensure(className: string, name: string): Instance
+	local inst = Lighting:FindFirstChild(name)
+	if not inst then
+		inst = Instance.new(className)
+		inst.Name = name
+		inst.Parent = Lighting
+	end
+	return inst
+end
+
+export type Preset = {
+	ClockTime: number,
+	GeographicLatitude: number?,
+	Brightness: number,
+	Ambient: Color3,
+	OutdoorAmbient: Color3,
+	ColorShift_Top: Color3?,
+	ColorShift_Bottom: Color3?,
+	EnvironmentDiffuseScale: number?,
+	EnvironmentSpecularScale: number?,
+	ExposureCompensation: number?,
+	ShadowSoftness: number?,
+	Atmosphere: { Density: number, Offset: number, Color: Color3, Decay: Color3, Glare: number, Haze: number },
+	Bloom: { Intensity: number, Size: number, Threshold: number },
+	Grade: { Brightness: number, Contrast: number, Saturation: number, TintColor: Color3 },
+	SunRays: { Intensity: number, Spread: number }?,
+	DepthOfField: { FarIntensity: number, FocusDistance: number, InFocusRadius: number, NearIntensity: number }?,
+	Sky: { StarCount: number?, CelestialBodiesShown: boolean?, MoonAngularSize: number?, SunAngularSize: number? }?,
+	FogEnd: number?,
+	FogColor: Color3?,
+}
+
+function LightingKit.apply(p: Preset)
+	Lighting.ClockTime = p.ClockTime
+	Lighting.GeographicLatitude = p.GeographicLatitude or 41.7
+	Lighting.Brightness = p.Brightness
+	Lighting.Ambient = p.Ambient
+	Lighting.OutdoorAmbient = p.OutdoorAmbient
+	Lighting.ColorShift_Top = p.ColorShift_Top or Color3.new(0, 0, 0)
+	Lighting.ColorShift_Bottom = p.ColorShift_Bottom or Color3.new(0, 0, 0)
+	Lighting.EnvironmentDiffuseScale = p.EnvironmentDiffuseScale or 1
+	Lighting.EnvironmentSpecularScale = p.EnvironmentSpecularScale or 1
+	Lighting.ExposureCompensation = p.ExposureCompensation or 0
+	Lighting.ShadowSoftness = p.ShadowSoftness or 0.2
+	Lighting.GlobalShadows = true
+	if p.FogEnd then
+		Lighting.FogEnd = p.FogEnd
+		Lighting.FogStart = 0
+		Lighting.FogColor = p.FogColor or Color3.new(0, 0, 0)
+	end
+
+	local atmo = ensure("Atmosphere", "Atmosphere") :: Atmosphere
+	for k, v in p.Atmosphere do
+		(atmo :: any)[k] = v
+	end
+
+	local bloom = ensure("BloomEffect", "Bloom") :: BloomEffect
+	for k, v in p.Bloom do
+		(bloom :: any)[k] = v
+	end
+
+	local cc = ensure("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
+	for k, v in p.Grade do
+		(cc :: any)[k] = v
+	end
+
+	if p.SunRays then
+		local rays = ensure("SunRaysEffect", "SunRays") :: SunRaysEffect
+		rays.Intensity = p.SunRays.Intensity
+		rays.Spread = p.SunRays.Spread
+	end
+
+	if p.DepthOfField then
+		local dof = ensure("DepthOfFieldEffect", "DepthOfField") :: DepthOfFieldEffect
+		for k, v in p.DepthOfField do
+			(dof :: any)[k] = v
+		end
+	end
+
+	local sky = ensure("Sky", "Sky") :: Sky
+	if p.Sky then
+		for k, v in p.Sky do
+			(sky :: any)[k] = v
+		end
+	end
+end
+
+return LightingKit
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="11">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[-- Lava Rise — server. Round-based survival: climb before the lava gets you.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Debris = game:GetService("Debris")
+
+local Server = ServerScriptService.Server
+local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
+local DataService = require(Server.DataService)
+local Monetization = require(Server.MonetizationService)
+local MapKit = require(Server.MapKit)
+local LightingKit = require(Server.LightingKit)
+local Arena = require(Server.Arena)
+
+-- Volcanic dusk: deep violet sky (cool fill) against orange lava (warm key from
+-- below), with ash in the air for depth. Orange/purple is a complementary
+-- pair, so both read strongly.
+LightingKit.apply({
+	ClockTime = 18.6,
+	GeographicLatitude = 20,
+	Brightness = 1.4,
+	Ambient = Color3.fromRGB(60, 35, 70),
+	OutdoorAmbient = Color3.fromRGB(100, 60, 110),
+	ColorShift_Bottom = Color3.fromRGB(255, 110, 40),
+	ColorShift_Top = Color3.fromRGB(255, 150, 90),
+	EnvironmentDiffuseScale = 0.5,
+	EnvironmentSpecularScale = 0.8,
+	Atmosphere = { Density = 0.4, Offset = 0.25, Color = Color3.fromRGB(255, 140, 110), Decay = Color3.fromRGB(90, 40, 110), Glare = 0.5, Haze = 2.4 },
+	Bloom = { Intensity = 1, Size = 28, Threshold = 1.4 },
+	Grade = { Brightness = 0.02, Contrast = 0.16, Saturation = 0.25, TintColor = Color3.fromRGB(255, 238, 230) },
+	SunRays = { Intensity = 0.06, Spread = 0.5 },
+	Sky = { StarCount = 2500, SunAngularSize = 20 },
+})
+
+-- Lobby: an obsidian ledge overlooking the arena, lit by lava falls.
+local function buildLobby()
+	local lobby = MapKit.folder("Lobby", MapKit.root())
+	MapKit.part({ Size = Vector3.new(70, 4, 50), Position = Vector3.new(0, 38, -120), Color = Color3.fromRGB(30, 25, 35), Material = Enum.Material.Basalt, Parent = lobby })
+	MapKit.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(90, 70, 70), Position = Vector3.new(0, 0, -125), Color = Color3.fromRGB(45, 35, 40), Material = Enum.Material.Basalt, CanCollide = false, Parent = lobby })
+	for side = -1, 1, 2 do
+		local fall = MapKit.neon({ Size = Vector3.new(8, 80, 3), Position = Vector3.new(side * 42, 30, -140), Color = Color3.fromRGB(255, 110, 30), Parent = lobby }, 4, 50)
+		MapKit.particles(fall, Color3.fromRGB(255, 160, 60), 30, { EmissionDirection = Enum.NormalId.Bottom, Speed = NumberRange.new(10, 20) })
+	end
+	for _, x in { -30, 30 } do
+		MapKit.part({ Size = Vector3.new(4, 8, 50), Position = Vector3.new(x + (x > 0 and 4 or -4), 44, -120), Transparency = 1, Parent = lobby })
+	end
+	MapKit.part({ Size = Vector3.new(70, 8, 4), Position = Vector3.new(0, 44, -147), Transparency = 1, Parent = lobby })
+	MapKit.part({ Size = Vector3.new(70, 4, 1), Position = Vector3.new(0, 42, -95), Color = Color3.fromRGB(60, 50, 55), Material = Enum.Material.Basalt, Parent = lobby })
+	local board = MapKit.part({ Size = Vector3.new(30, 10, 1), Position = Vector3.new(0, 48, -144), Color = Color3.fromRGB(20, 15, 20), Parent = lobby })
+	local label = MapKit.sign(board, "LAVA RISE", Color3.fromRGB(255, 150, 60), Enum.NormalId.Front)
+	local spawn = MapKit.part({ ClassName = "SpawnLocation", Size = Vector3.new(12, 1, 12), Position = Vector3.new(0, 40.5, -125), Color = Color3.fromRGB(60, 40, 45), Material = Enum.Material.Basalt, Parent = lobby }) :: SpawnLocation
+	spawn.Duration = 0
+	local decal = spawn:FindFirstChildOfClass("Decal")
+	if decal then
+		decal:Destroy()
+	end
+	-- ash
+	local ash = MapKit.part({ Size = Vector3.new(260, 1, 260), Position = Vector3.new(0, 170, -40), Transparency = 1, CanCollide = false, Parent = lobby })
+	MapKit.particles(ash, Color3.fromRGB(120, 100, 100), 60, { LightEmission = 0, EmissionDirection = Enum.NormalId.Bottom, Speed = NumberRange.new(4, 7), Lifetime = NumberRange.new(20, 30), Size = NumberSequence.new(0.3), Transparency = NumberSequence.new(0.3, 1) })
+	return label
+end
+local boardLabel = buildLobby()
+
+local status = Instance.new("Folder")
+status.Name = "RoundStatus"
+status.Parent = ReplicatedStorage
+local function value(className: string, name: string, initial: any)
+	local v = Instance.new(className)
+	v.Name = name
+	;(v :: any).Value = initial
+	v.Parent = status
+	return v
+end
+local stateValue = value("StringValue", "State", "Intermission")
+local timeValue = value("IntValue", "TimeLeft", Config.Intermission)
+local lavaValue = value("NumberValue", "LavaHeight", -2)
+local mapValue = value("StringValue", "Map", "")
+
+local template = Monetization.ExtendTemplate({
+	Coins = 0,
+	Wins = 0,
+	Rounds = 0,
+	Streak = 0,
+	OwnedTrails = { Smoke = true },
+	EquippedTrail = "Smoke",
+	ReviveTokens = 0,
+})
+DataService.Init(Config.DataStore, template, { "Coins", "Wins" })
+
+local toast = Net.event("Toast")
+local eventRemote = Net.event("RoundEvent")
+
+local function coinMult(player: Player): number
+	local m = 1
+	if Monetization.HasPass(player, "VIP") then
+		m *= 2
+	end
+	if Monetization.HasPass(player, "DoubleCoins") then
+		m *= 2
+	end
+	return m
+end
+
+-- Trails & gear (same system players know from obbies) --------------------------
+local function trailColors(player: Player, name: string): ColorSequence?
+	if name == "VIP Gold" and Monetization.HasPass(player, "VIP") then
+		return ColorSequence.new(Color3.fromRGB(255, 240, 150), Color3.fromRGB(255, 170, 40))
+	end
+	for _, t in Config.Trails do
+		if t.Name == name then
+			return ColorSequence.new(t.A, t.B)
+		end
+	end
+	return nil
+end
+
+local function applyTrail(player: Player)
+	local data = DataService.Get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not data or not root then
+		return
+	end
+	local old = root:FindFirstChild("PlayerTrail")
+	if old then
+		old:Destroy()
+	end
+	local colors = trailColors(player, data.EquippedTrail)
+	if not colors then
+		return
+	end
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.9, 0)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.9, 0)
+	a1.Parent = root
+	local trail = Instance.new("Trail")
+	trail.Name = "PlayerTrail"
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = colors
+	trail.LightEmission = 0.8
+	trail.Lifetime = 0.6
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Parent = root
+end
+
+local function makeCoil(name: string, color: Color3, onEquip: (Humanoid) -> (), onUnequip: (Humanoid) -> ()): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = name
+	tool.CanBeDropped = false
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(1, 2.2, 1)
+	handle.Color = color
+	handle.Material = Enum.Material.Neon
+	handle.CanCollide = false
+	handle.Parent = tool
+	local owner: Humanoid? = nil
+	tool.Equipped:Connect(function()
+		owner = tool.Parent and tool.Parent:FindFirstChildOfClass("Humanoid")
+		if owner then
+			onEquip(owner)
+		end
+	end)
+	tool.Unequipped:Connect(function()
+		if owner then
+			onUnequip(owner)
+		end
+	end)
+	return tool
+end
+
+local function giveGear(player: Player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	if Monetization.HasPass(player, "SpeedCoil") and not backpack:FindFirstChild("Speed Coil") then
+		makeCoil("Speed Coil", Color3.fromRGB(90, 200, 255), function(h)
+			h.WalkSpeed = 24
+		end, function(h)
+			h.WalkSpeed = 16
+		end).Parent = backpack
+	end
+	if Monetization.HasPass(player, "GravityCoil") and not backpack:FindFirstChild("Gravity Coil") then
+		makeCoil("Gravity Coil", Color3.fromRGB(170, 120, 255), function(h)
+			h.UseJumpPower = true
+			h.JumpPower = 75
+		end, function(h)
+			h.UseJumpPower = true
+			h.JumpPower = 50
+		end).Parent = backpack
+	end
+end
+
+-- Round state ----------------------------------------------------------------------
+local arena = Arena.build(os.time())
+local roundActive = false
+local participants: { [Player]: boolean } = {}
+local queuedEvents: { string } = {}
+local lavaBonus = 0
+
+local function setupPlayer(player: Player)
+	player:SetAttribute("InRound", false)
+	player.CharacterAdded:Connect(function(character)
+		local hum = character:WaitForChild("Humanoid") :: Humanoid
+		character:WaitForChild("HumanoidRootPart")
+		DataService.WaitFor(player)
+		applyTrail(player)
+		giveGear(player)
+		if Monetization.HasPass(player, "VIP") then
+			local head = character:FindFirstChild("Head") :: BasePart?
+			if head then
+				MapKit.billboard(head, "VIP", Color3.fromRGB(255, 205, 70), Vector2.new(3, 1), 2.4)
+			end
+		end
+		hum.Died:Connect(function()
+			if player:GetAttribute("InRound") then
+				player:SetAttribute("InRound", false)
+				toast:FireAllClients(player.DisplayName .. " melted!", "bad")
+			end
+		end)
+	end)
+end
+Players.PlayerAdded:Connect(setupPlayer)
+for _, p in Players:GetPlayers() do
+	setupPlayer(p)
+end
+Players.PlayerRemoving:Connect(function(p)
+	participants[p] = nil
+end)
+
+-- Events ------------------------------------------------------------------------------
+local Events = {}
+
+function Events.MeteorShower()
+	eventRemote:FireAllClients("METEOR SHOWER!", Color3.fromRGB(255, 100, 60))
+	task.spawn(function()
+		for _ = 1, 45 do
+			if not roundActive then
+				break
+			end
+			local meteor = MapKit.neon({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * math.random(3, 5),
+				Position = Vector3.new(math.random(-55, 55), 190, math.random(-55, 55)),
+				Color = Color3.fromRGB(255, 120, 40),
+				Anchored = false,
+				CanCollide = false,
+				Parent = arena.Folder,
+			}, 3, 20)
+			meteor.AssemblyLinearVelocity = Vector3.new(0, -90, 0)
+			MapKit.particles(meteor, Color3.fromRGB(255, 180, 80), 40, { Speed = NumberRange.new(0, 2), Lifetime = NumberRange.new(0.4, 0.8) })
+			meteor.Touched:Connect(function(hit)
+				local player = MapKit.playerFromHit(hit)
+				if player and player:GetAttribute("InRound") then
+					local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					if hum then
+						hum:TakeDamage(60)
+					end
+					meteor:Destroy()
+				end
+			end)
+			Debris:AddItem(meteor, 4)
+			task.wait(0.25)
+		end
+	end)
+end
+
+function Events.LowGravity()
+	eventRemote:FireAllClients("LOW GRAVITY!", Color3.fromRGB(150, 140, 255))
+	workspace.Gravity = 70
+	task.delay(14, function()
+		workspace.Gravity = 196.2
+	end)
+end
+
+function Events.LavaSurge()
+	eventRemote:FireAllClients("LAVA SURGE!", Color3.fromRGB(255, 70, 30))
+	task.spawn(function()
+		for _ = 1, 30 do
+			lavaBonus += 0.4
+			task.wait(0.2)
+		end
+	end)
+end
+
+function Events.SpeedRush()
+	eventRemote:FireAllClients("SPEED RUSH!", Color3.fromRGB(90, 220, 255))
+	for p in participants do
+		local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 26
+		end
+	end
+	task.delay(12, function()
+		for p in participants do
+			local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.WalkSpeed == 26 then
+				hum.WalkSpeed = 16
+			end
+		end
+	end)
+end
+
+local EVENT_NAMES = { "MeteorShower", "LowGravity", "LavaSurge", "SpeedRush" }
+
+local function revive(player: Player): boolean
+	if not roundActive or not participants[player] or player:GetAttribute("InRound") then
+		return false
+	end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		player:LoadCharacter()
+	end
+	if player.Character then
+		player.Character:PivotTo(CFrame.new(arena.Top + Vector3.new(0, 3, 0)))
+		local ff = Instance.new("ForceField")
+		ff.Parent = player.Character
+		Debris:AddItem(ff, 3)
+	end
+	player:SetAttribute("InRound", true)
+	toast:FireClient(player, "Revived at the top!", "good")
+	return true
+end
+
+local function anyoneLeft(): boolean
+	for p in participants do
+		if p.Parent and p:GetAttribute("InRound") then
+			return true
+		end
+	end
+	return false
+end
+
+task.spawn(function()
+	while true do
+		stateValue.Value = "Intermission"
+		workspace.Gravity = 196.2
+		for t = Config.Intermission, 1, -1 do
+			timeValue.Value = t
+			boardLabel.Text = "Next round in " .. t
+			task.wait(1)
+			while #Players:GetPlayers() == 0 do
+				task.wait(1)
+			end
+		end
+
+		arena = Arena.build(os.time())
+		mapValue.Value = arena.Name
+		lavaBonus = 0
+		local lavaTarget = math.min(Config.LavaTop, arena.Top.Y - 8)
+		participants = {}
+		for i, p in Players:GetPlayers() do
+			local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				participants[p] = true
+				p:SetAttribute("InRound", true)
+				p:SetAttribute("LavaSaveUsed", false)
+				p.Character:PivotTo(CFrame.new(arena.Spawns[(i - 1) % #arena.Spawns + 1]))
+				DataService.Increment(p, "Rounds", 1)
+			end
+		end
+		roundActive = true
+		stateValue.Value = "Playing"
+		boardLabel.Text = "Round in progress!"
+		toast:FireAllClients("Climb! The lava is rising...", "primary")
+
+		local start = os.clock()
+		local nextEvent = Config.EventEvery
+		while true do
+			local elapsed = os.clock() - start
+			local left = Config.RoundTime - elapsed
+			timeValue.Value = math.max(0, math.ceil(left))
+			if left <= 0 or not anyoneLeft() then
+				break
+			end
+			-- slow start, then speeds up (ease-in keeps the tension building)
+			local alpha = math.clamp(elapsed / Config.RoundTime, 0, 1)
+			local height = -2 + (lavaTarget + 2) * (alpha ^ 1.25) + lavaBonus
+			height = math.min(height, lavaTarget + 4)
+			Arena.setLava(arena, height)
+			lavaValue.Value = height
+
+			for p in participants do
+				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+				if root and hum and hum.Health > 0 and p:GetAttribute("InRound") and root.Position.Y - 2.5 < height then
+					if Monetization.HasPass(p, "LavaWalker") and not p:GetAttribute("LavaSaveUsed") then
+						p:SetAttribute("LavaSaveUsed", true)
+						root.AssemblyLinearVelocity = Vector3.new(0, 110, 0)
+						toast:FireClient(p, "Lava Walker saved you!", "gold")
+					elseif not p.Character:FindFirstChildOfClass("ForceField") then
+						hum.Health = 0
+					end
+				end
+			end
+
+			if elapsed >= nextEvent then
+				nextEvent += Config.EventEvery
+				local name = table.remove(queuedEvents, 1) or EVENT_NAMES[math.random(1, #EVENT_NAMES)]
+				Events[name]()
+			end
+			task.wait(0.1)
+		end
+
+		roundActive = false
+		stateValue.Value = "Results"
+		workspace.Gravity = 196.2
+		local survivors = {}
+		for p in participants do
+			if p.Parent then
+				if p:GetAttribute("InRound") then
+					table.insert(survivors, p.DisplayName)
+					local data = DataService.Get(p)
+					local streak = math.min(10, (data and data.Streak or 0) + 1)
+					DataService.Set(p, "Streak", streak)
+					DataService.Increment(p, "Wins", 1)
+					local coins = (Config.SurviveCoins + streak * Config.StreakBonus) * coinMult(p)
+					DataService.Increment(p, "Coins", coins)
+					toast:FireClient(p, "You survived!  +" .. coins .. " coins (streak " .. streak .. ")", "gold")
+				else
+					DataService.Set(p, "Streak", 0)
+				end
+				p:SetAttribute("InRound", false)
+			end
+		end
+		toast:FireAllClients(#survivors > 0 and ("Survivors: " .. table.concat(survivors, ", ")) or "The lava won this time...", #survivors > 0 and "good" or "bad")
+		task.wait(3)
+		for p in participants do
+			if p.Parent then
+				p:LoadCharacter()
+			end
+		end
+		Arena.setLava(arena, -2)
+		lavaValue.Value = -2
+	end
+end)
+
+-- Remotes ---------------------------------------------------------------------------
+Net.func("BuyTrail").OnServerInvoke = function(player, name: string)
+	local data = DataService.Get(player)
+	if not data then
+		return false, "Not ready"
+	end
+	if name == "VIP Gold" then
+		if Monetization.HasPass(player, "VIP") then
+			DataService.Set(player, "EquippedTrail", name)
+			applyTrail(player)
+			return true, "Equipped VIP Gold"
+		end
+		return false, "VIP only"
+	end
+	for _, t in Config.Trails do
+		if t.Name == name then
+			if not data.OwnedTrails[name] then
+				if data.Coins < t.Cost then
+					return false, "Not enough coins"
+				end
+				DataService.Increment(player, "Coins", -t.Cost)
+				data.OwnedTrails[name] = true
+				DataService.Touch(player, "OwnedTrails")
+			end
+			DataService.Set(player, "EquippedTrail", name)
+			applyTrail(player)
+			return true, "Equipped " .. name
+		end
+	end
+	return false, "Unknown"
+end
+
+Net.func("UseRevive").OnServerInvoke = function(player)
+	local data = DataService.Get(player)
+	if not data or data.ReviveTokens <= 0 then
+		return false, "No revives left"
+	end
+	if revive(player) then
+		DataService.Increment(player, "ReviveTokens", -1)
+		return true, "Revived!"
+	end
+	return false, "Revive works during a round you joined"
+end
+
+-- Passes & products -------------------------------------------------------------------
+Monetization.PassHandlers.SpeedCoil = giveGear
+Monetization.PassHandlers.GravityCoil = giveGear
+Monetization.PassHandlers.VIP = function(player)
+	DataService.Set(player, "EquippedTrail", "VIP Gold")
+	applyTrail(player)
+end
+
+local function serverEvent(player: Player, name: string)
+	if roundActive then
+		Events[name]()
+		toast:FireAllClients(player.DisplayName .. " started " .. Config.ProductInfo[name].Title, "gold")
+	else
+		table.insert(queuedEvents, 1, name)
+		toast:FireAllClients(player.DisplayName .. " queued " .. Config.ProductInfo[name].Title .. " for next round!", "gold")
+	end
+end
+Monetization.ProductHandlers.MeteorShower = function(player)
+	serverEvent(player, "MeteorShower")
+end
+Monetization.ProductHandlers.LowGravity = function(player)
+	serverEvent(player, "LowGravity")
+end
+Monetization.ProductHandlers.Revive = function(player)
+	if not revive(player) then
+		DataService.Increment(player, "ReviveTokens", 1)
+		toast:FireClient(player, "Revive saved for later", "good")
+	end
+end
+Monetization.ProductHandlers.CoinsSmall = function(player)
+	DataService.Increment(player, "Coins", 400)
+end
+Monetization.ProductHandlers.CoinsLarge = function(player)
+	DataService.Increment(player, "Coins", 3000)
+end
+
+-- Establishing shots
+MapKit.cameraShot(1, CFrame.lookAt(Vector3.new(-90, 20, 90), Vector3.new(0, 30, 0)), CFrame.lookAt(Vector3.new(-70, 60, 70), Vector3.new(0, 60, 0)), 5, "The volcano is waking up...")
+MapKit.cameraShot(2, CFrame.lookAt(Vector3.new(0, 2, 40), Vector3.new(0, 1, 0)), CFrame.lookAt(Vector3.new(0, 30, 50), Vector3.new(0, 60, 0)), 4, "Climb higher than the lava")
+MapKit.cameraShot(3, CFrame.lookAt(Vector3.new(0, 70, -110), Vector3.new(0, 60, 0)), CFrame.lookAt(Vector3.new(0, 50, -100), Vector3.new(0, 50, 0)), 3.5, "Survive to earn coins. Don't look down.")
+
+Monetization.Init(Config)
+print("[LavaRise] Server ready")
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">MapKit</string>
+          <string name="Source"><![CDATA[-- MapKit: helpers for building good-looking maps from code.
+-- Includes moving/spinning platforms that actually carry players (velocity is set
+-- each frame, the same trick conveyor belts use), kill bricks, signs, lights,
+-- camera shots for the intro "establishing shot", and colour-graded zones.
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local MapKit = {}
+
+local mapFolder: Folder? = nil
+
+function MapKit.folder(name: string, parent: Instance?): Folder
+	parent = parent or workspace
+	local f = (parent :: Instance):FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = parent
+	end
+	return f :: Folder
+end
+
+function MapKit.root(): Folder
+	if not mapFolder then
+		mapFolder = MapKit.folder("Map", workspace)
+	end
+	return mapFolder :: Folder
+end
+
+local function apply(inst: Instance, props: { [string]: any }, skip: { [string]: boolean })
+	for k, v in props do
+		if not skip[k] then
+			(inst :: any)[k] = v
+		end
+	end
+end
+
+local SKIP = { Parent = true, Position = true, Rotation = true, Corner = true }
+
+-- MapKit.part({ Size = Vector3, CFrame or Position, Color, Material, ... })
+function MapKit.part(props: { [string]: any }): BasePart
+	local className = props.ClassName or "Part"
+	local p = Instance.new(className) :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	local skip = table.clone(SKIP)
+	skip.ClassName = true
+	apply(p, props, skip)
+	if props.Position and not props.CFrame then
+		local rot = props.Rotation or Vector3.zero
+		p.CFrame = CFrame.new(props.Position) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+	end
+	p.Parent = props.Parent or MapKit.root()
+	return p
+end
+
+function MapKit.model(name: string, parent: Instance?): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent or MapKit.root()
+	return m
+end
+
+-- Practical light inside a part. kind = "Point" | "Spot" | "Surface"
+function MapKit.light(parent: Instance, kind: string, color: Color3, brightness: number, range: number, extra: { [string]: any }?): Light
+	local l = Instance.new(kind .. "Light") :: Light
+	l.Color = color
+	l.Brightness = brightness
+	;(l :: any).Range = range
+	l.Shadows = true
+	if extra then
+		apply(l, extra, {})
+	end
+	l.Parent = parent
+	return l
+end
+
+-- Glowing neon part with a matching light: these are the "motivated" light
+-- sources that justify where light falls in the scene.
+function MapKit.neon(props: { [string]: any }, brightness: number?, range: number?): BasePart
+	props.Material = Enum.Material.Neon
+	local p = MapKit.part(props)
+	if brightness ~= 0 then
+		MapKit.light(p, "Point", p.Color, brightness or 1.5, range or 14)
+	end
+	return p
+end
+
+function MapKit.sign(part: BasePart, text: string, textColor: Color3?, face: Enum.NormalId?, font: Enum.Font?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face or Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Brightness = 2
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = font or Enum.Font.FredokaOne
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.new(0, 0, 0)
+	stroke.Transparency = 0.3
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = part
+	return label
+end
+
+function MapKit.billboard(part: BasePart, text: string, color: Color3?, studs: Vector2?, offset: number?): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale((studs or Vector2.new(8, 2)).X, (studs or Vector2.new(8, 2)).Y)
+	gui.StudsOffset = Vector3.new(0, offset or 4, 0)
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = 120
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Text = text
+	label.TextColor3 = color or Color3.new(1, 1, 1)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = part
+	return label
+end
+
+function MapKit.particles(parent: Instance, color: Color3, rate: number?, extra: { [string]: any }?): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Rate = rate or 8
+	e.Lifetime = NumberRange.new(1.5, 3)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	if extra then
+		apply(e, extra, {})
+	end
+	e.Parent = parent
+	return e
+end
+
+-- Intro camera shots, played by the client's Cinematic module on first join.
+function MapKit.cameraShot(order: number, from: CFrame, to: CFrame, duration: number, caption: string?)
+	local folder = MapKit.folder("CameraShots", workspace)
+	local shot = Instance.new("Configuration")
+	shot.Name = "Shot" .. order
+	shot:SetAttribute("Order", order)
+	shot:SetAttribute("From", from)
+	shot:SetAttribute("To", to)
+	shot:SetAttribute("Duration", duration)
+	shot:SetAttribute("Caption", caption or "")
+	shot.Parent = folder
+end
+
+-- Colour-graded zone. When a player walks in, their screen grading tweens to this
+-- look (a "colour script", like each act of an animated film having its palette).
+function MapKit.zone(name: string, cf: CFrame, size: Vector3, grade: { [string]: any }): BasePart
+	local folder = MapKit.folder("Zones", workspace)
+	local z = MapKit.part({
+		Name = name,
+		CFrame = cf,
+		Size = size,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Parent = folder,
+	})
+	for k, v in grade do
+		z:SetAttribute(k, v)
+	end
+	return z
+end
+
+-- Moving / spinning platforms ---------------------------------------------
+type Mover = { part: BasePart, origin: CFrame, offset: Vector3, period: number, phase: number, spin: Vector3? }
+local movers: { Mover } = {}
+local moverConnection: RBXScriptConnection? = nil
+
+local function startMovers()
+	if moverConnection then
+		return
+	end
+	moverConnection = RunService.Heartbeat:Connect(function(dt)
+		local t = os.clock()
+		for _, m in movers do
+			if m.part.Parent then
+				local old = m.part.Position
+				local cf = m.origin
+				if m.offset.Magnitude > 0 then
+					local alpha = (math.sin((t / m.period + m.phase) * math.pi * 2) + 1) / 2
+					cf = cf + m.offset * alpha
+				end
+				if m.spin then
+					cf = cf * CFrame.Angles(m.spin.X * t, m.spin.Y * t, m.spin.Z * t)
+				end
+				m.part.CFrame = cf
+				if dt > 0 then
+					m.part.AssemblyLinearVelocity = (m.part.Position - old) / dt
+				end
+				if m.spin then
+					m.part.AssemblyAngularVelocity = m.origin:VectorToWorldSpace(m.spin)
+				end
+			end
+		end
+	end)
+end
+
+function MapKit.mover(part: BasePart, offset: Vector3, period: number, phase: number?)
+	table.insert(movers, { part = part, origin = part.CFrame, offset = offset, period = period, phase = phase or 0 })
+	startMovers()
+end
+
+-- spin = radians per second around local X/Y/Z
+function MapKit.spinner(part: BasePart, spin: Vector3)
+	table.insert(movers, { part = part, origin = part.CFrame, offset = Vector3.zero, period = 1, phase = 0, spin = spin })
+	startMovers()
+end
+
+-- Kill bricks ----------------------------------------------------------------
+local killHooked = false
+function MapKit.kill(part: BasePart)
+	CollectionService:AddTag(part, "Kill")
+	if killHooked then
+		return
+	end
+	killHooked = true
+	local function hook(p: Instance)
+		if p:IsA("BasePart") then
+			p.Touched:Connect(function(hit)
+				local character = hit.Parent
+				local hum = character and character:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 and Players:GetPlayerFromCharacter(character) then
+					hum.Health = 0
+				end
+			end)
+		end
+	end
+	for _, p in CollectionService:GetTagged("Kill") do
+		hook(p)
+	end
+	CollectionService:GetInstanceAddedSignal("Kill"):Connect(hook)
+end
+
+-- Helper: player from any touching part.
+function MapKit.playerFromHit(hit: BasePart): Player?
+	local model = hit:FindFirstAncestorOfClass("Model")
+	if not model then
+		return nil
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		return nil
+	end
+	return Players:GetPlayerFromCharacter(model)
+end
+
+return MapKit
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">MonetizationService</string>
+          <string name="Source"><![CDATA[-- MonetizationService: game passes, developer products and timed boosts.
+-- * Pass ownership is mirrored to player attributes: player:GetAttribute("Pass_VIP")
+-- * Developer products go through a safe ProcessReceipt: each purchase is granted
+--   once, recorded in the player's save, and only confirmed after the save succeeds.
+-- * Boosts are stored as expiry timestamps (data.Boosts[name] = os.time() + seconds)
+--   and mirrored to attributes: player:GetAttribute("Boost_Coins2x")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local DataService = require(script.Parent.DataService)
+
+local Monetization = {}
+Monetization.PassGranted = Instance.new("BindableEvent") -- (player, passName)
+Monetization.ProductHandlers = {} :: { [string]: (Player) -> () }
+Monetization.PassHandlers = {} :: { [string]: (Player) -> () }
+
+local config
+local passNameById: { [number]: string } = {}
+local productNameById: { [number]: string } = {}
+local toast: RemoteEvent
+
+local MAX_RECEIPTS = 60
+
+function Monetization.ExtendTemplate(template)
+	template.Receipts = template.Receipts or {}
+	template.Boosts = template.Boosts or {}
+	template.GiftedPasses = template.GiftedPasses or {}
+	template.RobuxSpent = template.RobuxSpent or 0
+	return template
+end
+
+function Monetization.HasPass(player: Player, name: string): boolean
+	return player:GetAttribute("Pass_" .. name) == true
+end
+
+function Monetization.BoostActive(player: Player, name: string): boolean
+	local data = DataService.Get(player)
+	local expiry = data and data.Boosts and data.Boosts[name]
+	return expiry ~= nil and expiry > os.time()
+end
+
+function Monetization.AddBoost(player: Player, name: string, seconds: number)
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	local now = os.time()
+	local current = data.Boosts[name] or 0
+	data.Boosts[name] = math.max(current, now) + seconds
+	player:SetAttribute("Boost_" .. name, data.Boosts[name])
+	DataService.Touch(player, "Boosts")
+end
+
+local function grantPass(player: Player, name: string)
+	if player:GetAttribute("Pass_" .. name) then
+		return
+	end
+	player:SetAttribute("Pass_" .. name, true)
+	local handler = Monetization.PassHandlers[name]
+	if handler then
+		task.spawn(handler, player)
+	end
+	Monetization.PassGranted:Fire(player, name)
+end
+Monetization.GrantPass = grantPass
+
+local function checkPasses(player: Player)
+	local data = DataService.WaitFor(player)
+	if not data then
+		return
+	end
+	for name, expiry in data.Boosts do
+		if expiry > os.time() then
+			player:SetAttribute("Boost_" .. name, expiry)
+		end
+	end
+	for name, id in config.GamePasses do
+		local owns = data.GiftedPasses[name] == true
+		if not owns and id > 0 then
+			local ok, result = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
+			owns = ok and result == true
+		end
+		if not owns and RunService:IsStudio() and config.StudioOwnsAllPasses then
+			owns = true
+		end
+		if owns then
+			grantPass(player, name)
+		end
+	end
+end
+
+local function processReceipt(info)
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local data = DataService.WaitFor(player, 10)
+	if not data then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if data.Receipts[info.PurchaseId] then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	local name = productNameById[info.ProductId]
+	local handler = name and Monetization.ProductHandlers[name]
+	if not handler then
+		warn("[Monetization] No handler for product", info.ProductId)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local ok, err = pcall(handler, player)
+	if not ok then
+		warn("[Monetization] Product handler failed:", err)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	data.Receipts[info.PurchaseId] = os.time()
+	data.RobuxSpent += info.CurrencySpent or 0
+	-- keep the receipt list small
+	local count = 0
+	local oldestKey, oldestTime = nil, math.huge
+	for k, t in data.Receipts do
+		count += 1
+		if t < oldestTime then
+			oldestKey, oldestTime = k, t
+		end
+	end
+	if count > MAX_RECEIPTS and oldestKey then
+		data.Receipts[oldestKey] = nil
+	end
+	if not DataService.Save(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	toast:FireClient(player, "Thanks for your purchase!", "gold")
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+function Monetization.Init(gameConfig)
+	config = gameConfig
+	toast = Net.event("Toast")
+	for name, id in config.GamePasses do
+		if id > 0 then
+			passNameById[id] = name
+		end
+	end
+	for name, id in config.Products do
+		if id > 0 then
+			productNameById[id] = name
+		end
+	end
+
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local name = passNameById[passId]
+		if purchased and name then
+			grantPass(player, name)
+			toast:FireClient(player, "Unlocked " .. (config.PassInfo[name] and config.PassInfo[name].Title or name) .. "!", "gold")
+		end
+	end)
+
+	Players.PlayerAdded:Connect(checkPasses)
+	for _, p in Players:GetPlayers() do
+		task.spawn(checkPasses, p)
+	end
+end
+
+return Monetization
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="14">
+    <Properties>
+      <string name="Name">SoundService</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="15">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="16">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="17">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="ModuleScript" referent="18">
+          <Properties>
+            <string name="Name">Cinematic</string>
+            <string name="Source"><![CDATA[-- Cinematic: the film tricks on the client.
+--  * playIntro: an establishing shot on first join. Letterbox bars, a title
+--    card and slow camera moves across the map, like a movie's opening. It
+--    shows new players the best-looking parts of the game (and what to buy)
+--    in the first seconds, when most players decide whether to stay.
+--  * startZoneGrading: each zone has its own colour grade and haze, and the
+--    screen eases between them as you walk (a "colour script").
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+
+local UIKit = require(script.Parent.UIKit)
+
+local player = Players.LocalPlayer
+local Cinematic = {}
+
+local introPlayed = false
+
+function Cinematic.playIntro(title: string, subtitle: string)
+	if introPlayed then
+		return
+	end
+	introPlayed = true
+	local folder = workspace:WaitForChild("CameraShots", 10)
+	if not folder then
+		return
+	end
+	local shots = folder:GetChildren()
+	table.sort(shots, function(a, b)
+		return (a:GetAttribute("Order") or 0) < (b:GetAttribute("Order") or 0)
+	end)
+	if #shots == 0 then
+		return
+	end
+
+	local camera = workspace.CurrentCamera
+	local screen = UIKit.screen("Intro", 45)
+	local skipped = false
+
+	UIKit.letterbox(true)
+	camera.CameraType = Enum.CameraType.Scriptable
+
+	local titleLabel = UIKit.label(screen, title, {
+		Size = UDim2.new(0.8, 0, 0.12, 0),
+		Position = UDim2.new(0.1, 0, 0.36, 0),
+		TextTransparency = 1,
+		TextColor3 = UIKit.Theme.Primary,
+	})
+	local subLabel = UIKit.label(screen, subtitle, {
+		Size = UDim2.new(0.6, 0, 0.05, 0),
+		Position = UDim2.new(0.2, 0, 0.49, 0),
+		TextTransparency = 1,
+		Font = UIKit.Theme.BodyFont,
+	})
+	local caption = UIKit.label(screen, "", {
+		Size = UDim2.new(0.7, 0, 0.045, 0),
+		Position = UDim2.new(0.15, 0, 0.92, 0),
+		Font = UIKit.Theme.BodyFont,
+		TextTransparency = 1,
+	})
+	local skip = UIKit.button(screen, "Skip", "accent", function()
+		skipped = true
+	end, { Size = UDim2.fromOffset(110, 44), Position = UDim2.new(1, -130, 0.02, 0) })
+
+	local skipKey = UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
+			skipped = true
+		end
+	end)
+
+	local fade = TweenInfo.new(0.8)
+	TweenService:Create(titleLabel, fade, { TextTransparency = 0 }):Play()
+	TweenService:Create(subLabel, fade, { TextTransparency = 0 }):Play()
+
+	for i, shot in shots do
+		if skipped then
+			break
+		end
+		local from = shot:GetAttribute("From") :: CFrame
+		local to = shot:GetAttribute("To") :: CFrame
+		local duration = shot:GetAttribute("Duration") or 4
+		camera.CFrame = from
+		caption.Text = shot:GetAttribute("Caption") or ""
+		TweenService:Create(caption, TweenInfo.new(0.5), { TextTransparency = caption.Text == "" and 1 or 0 }):Play()
+		if i == 2 then
+			TweenService:Create(titleLabel, fade, { TextTransparency = 1 }):Play()
+			TweenService:Create(subLabel, fade, { TextTransparency = 1 }):Play()
+		end
+		local tween = TweenService:Create(camera, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = to })
+		tween:Play()
+		local t0 = os.clock()
+		while os.clock() - t0 < duration and not skipped do
+			task.wait(0.05)
+		end
+		tween:Cancel()
+	end
+
+	skipKey:Disconnect()
+	camera.CameraType = Enum.CameraType.Custom
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		camera.CameraSubject = hum
+	end
+	UIKit.letterbox(false)
+	screen:Destroy()
+end
+
+-- Zone grading ---------------------------------------------------------------
+local function inside(part: BasePart, point: Vector3): boolean
+	local rel = part.CFrame:PointToObjectSpace(point)
+	local half = part.Size / 2
+	return math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z
+end
+
+function Cinematic.startZoneGrading()
+	local zones = workspace:WaitForChild("Zones", 10)
+	if not zones then
+		return
+	end
+	local grade = Lighting:WaitForChild("Grade", 10) :: ColorCorrectionEffect
+	local atmo = Lighting:WaitForChild("Atmosphere", 10) :: Atmosphere
+	if not grade or not atmo then
+		return
+	end
+	local defaults = {
+		Tint = grade.TintColor,
+		Saturation = grade.Saturation,
+		Contrast = grade.Contrast,
+		Brightness = grade.Brightness,
+		AtmoColor = atmo.Color,
+		AtmoDecay = atmo.Decay,
+		Density = atmo.Density,
+		Haze = atmo.Haze,
+		Exposure = Lighting.ExposureCompensation,
+	}
+	local current: Instance? = nil
+	local info = TweenInfo.new(1.6, Enum.EasingStyle.Sine)
+
+	local function applyZone(z: Instance?)
+		local function v(name: string)
+			local value = z and z:GetAttribute(name)
+			if value == nil then
+				return (defaults :: any)[name]
+			end
+			return value
+		end
+		TweenService:Create(grade, info, {
+			TintColor = v("Tint"),
+			Saturation = v("Saturation"),
+			Contrast = v("Contrast"),
+			Brightness = v("Brightness"),
+		}):Play()
+		TweenService:Create(atmo, info, {
+			Color = v("AtmoColor"),
+			Decay = v("AtmoDecay"),
+			Density = v("Density"),
+			Haze = v("Haze"),
+		}):Play()
+		TweenService:Create(Lighting, info, { ExposureCompensation = v("Exposure") }):Play()
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local found: Instance? = nil
+				for _, z in zones:GetChildren() do
+					if z:IsA("BasePart") and inside(z, root.Position) then
+						found = z
+						break
+					end
+				end
+				if found ~= current then
+					current = found
+					applyZone(found)
+				end
+			end
+		end
+	end)
+end
+
+return Cinematic
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="19">
+          <Properties>
+            <string name="Name">ClientState</string>
+            <string name="Source"><![CDATA[-- ClientState: local mirror of this player's saved data, kept in sync by the server.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Net = require(ReplicatedStorage.Shared.Net)
+
+local ClientState = {}
+ClientState.Data = {} :: { [string]: any }
+ClientState.Loaded = false
+ClientState.Changed = Instance.new("BindableEvent") -- (key, value)
+
+local listeners: { [string]: { (any) -> () } } = {}
+
+function ClientState.get(key: string): any
+	return ClientState.Data[key]
+end
+
+-- Calls fn now (if loaded) and whenever key changes.
+function ClientState.watch(key: string, fn: (any) -> ())
+	listeners[key] = listeners[key] or {}
+	table.insert(listeners[key], fn)
+	if ClientState.Loaded then
+		task.spawn(fn, ClientState.Data[key])
+	end
+end
+
+function ClientState.waitLoaded()
+	while not ClientState.Loaded do
+		task.wait(0.05)
+	end
+end
+
+local function fire(key: string, value: any)
+	ClientState.Changed:Fire(key, value)
+	local list = listeners[key]
+	if list then
+		for _, fn in list do
+			task.spawn(fn, value)
+		end
+	end
+end
+
+local function loadAll(value)
+	if type(value) ~= "table" or ClientState.Loaded then
+		return
+	end
+	ClientState.Data = value
+	ClientState.Loaded = true
+	for k, v in value do
+		fire(k, v)
+	end
+end
+
+task.spawn(function()
+	local ok, data = pcall(function()
+		return Net.func("GetData"):InvokeServer()
+	end)
+	if ok then
+		loadAll(data)
+	end
+end)
+
+Net.event("DataSync").OnClientEvent:Connect(function(key: string, value: any)
+	if key == "__all" then
+		loadAll(value)
+	elseif ClientState.Loaded then
+		ClientState.Data[key] = value
+		fire(key, value)
+	end
+end)
+
+return ClientState
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="20">
+          <Properties>
+            <string name="Name">Main</string>
+            <string name="Source"><![CDATA[-- Lava Rise — client: HUD, lava meter, event banners, heat haze, shops.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Format = require(ReplicatedStorage.Shared.Format)
+local UIKit = require(script.Parent.UIKit)
+local ClientState = require(script.Parent.ClientState)
+local Cinematic = require(script.Parent.Cinematic)
+
+local player = Players.LocalPlayer
+local status = ReplicatedStorage:WaitForChild("RoundStatus")
+local stateValue = status:WaitForChild("State") :: StringValue
+local timeValue = status:WaitForChild("TimeLeft") :: IntValue
+local lavaValue = status:WaitForChild("LavaHeight") :: NumberValue
+local mapValue = status:WaitForChild("Map") :: StringValue
+
+UIKit.setTheme({
+	Primary = Color3.fromRGB(255, 120, 40),
+	Accent = Color3.fromRGB(170, 120, 255),
+	Dark = Color3.fromRGB(26, 16, 24),
+	Panel = Color3.fromRGB(46, 28, 40),
+})
+
+local hud = UIKit.screen("HUD", 5)
+local stateLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(440, 40), Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0) })
+local subLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(400, 26), Position = UDim2.new(0.5, 0, 0, 50), AnchorPoint = Vector2.new(0.5, 0), Font = UIKit.Theme.BodyFont })
+local coinsLabel = UIKit.pill(hud, "$", "gold", UDim2.fromOffset(20, 70), 180)
+local streakLabel = UIKit.pill(hud, "*", "primary", UDim2.fromOffset(20, 124), 140)
+
+ClientState.watch("Coins", function(v)
+	coinsLabel.Text = Format.short(v or 0)
+end)
+ClientState.watch("Streak", function(v)
+	streakLabel.Text = "x" .. tostring(v or 0)
+end)
+
+local function refresh()
+	local s = stateValue.Value
+	if s == "Intermission" then
+		stateLabel.Text = "Next round in " .. timeValue.Value
+		subLabel.Text = ""
+	elseif s == "Playing" then
+		stateLabel.Text = Format.time(timeValue.Value)
+		local names = { SpiralTower = "Spiral Tower", SkyIslands = "Sky Islands", PillarCity = "Pillar City" }
+		subLabel.Text = names[mapValue.Value] or mapValue.Value
+	else
+		stateLabel.Text = "Round over"
+		subLabel.Text = ""
+	end
+end
+stateValue.Changed:Connect(refresh)
+timeValue.Changed:Connect(refresh)
+refresh()
+
+-- lava distance meter (right side)
+local meter = UIKit.frame(hud, { Size = UDim2.fromOffset(34, 240), Position = UDim2.new(1, -54, 0.5, -120), BackgroundColor3 = UIKit.Theme.Dark, BackgroundTransparency = 0.2 })
+UIKit.corner(meter, 10)
+UIKit.stroke(meter, UIKit.Theme.Primary, 2)
+local meterFill = UIKit.frame(meter, { Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.fromRGB(255, 100, 30) })
+UIKit.corner(meterFill, 10)
+UIKit.gradient(meterFill, Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20))
+local meterText = UIKit.label(hud, "", { Size = UDim2.fromOffset(120, 26), Position = UDim2.new(1, -150, 0.5, 126), Font = UIKit.Theme.BodyFont })
+
+-- heat haze: the grade warms and blooms as the lava closes in
+local grade = Lighting:WaitForChild("Grade") :: ColorCorrectionEffect
+local baseTint = grade.TintColor
+RunService.Heartbeat:Connect(function()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local inRound = player:GetAttribute("InRound") == true
+	meter.Visible = inRound
+	meterText.Visible = inRound
+	if not root or not inRound then
+		grade.TintColor = baseTint
+		return
+	end
+	local gap = root.Position.Y - 2.5 - lavaValue.Value
+	local danger = math.clamp(1 - gap / 40, 0, 1)
+	meterFill.Size = UDim2.fromScale(1, danger)
+	meterText.Text = math.max(0, math.floor(gap)) .. " studs"
+	meterText.TextColor3 = danger > 0.7 and Color3.fromRGB(255, 80, 60) or Color3.new(1, 1, 1)
+	grade.TintColor = baseTint:Lerp(Color3.fromRGB(255, 170, 130), danger * 0.6)
+end)
+
+-- event banner
+local banner = UIKit.label(hud, "", { Size = UDim2.new(0.7, 0, 0.1, 0), Position = UDim2.new(0.15, 0, 0.3, 0), TextTransparency = 1 })
+local bannerScale = Instance.new("UIScale")
+bannerScale.Parent = banner
+Net.event("RoundEvent").OnClientEvent:Connect(function(text: string, color: Color3)
+	banner.Text = text
+	banner.TextColor3 = color
+	banner.TextTransparency = 0
+	bannerScale.Scale = 0.4
+	TweenService:Create(bannerScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	UIKit.sound("swoosh", 0.6, 0.7)
+	task.delay(2.2, function()
+		TweenService:Create(banner, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+	end)
+end)
+
+-- revive while dead in a round
+local reviveButton = UIKit.button(hud, "Revive", "good", function()
+	if (ClientState.get("ReviveTokens") or 0) > 0 then
+		local ok, msg = Net.func("UseRevive"):InvokeServer()
+		UIKit.toast(msg, ok and "good" or "bad")
+	else
+		UIKit.promptProduct("Revive")
+	end
+end, { Size = UDim2.fromOffset(200, 56), Position = UDim2.new(0.5, -100, 1, -90), Visible = false })
+local function refreshRevive()
+	local show = stateValue.Value == "Playing" and not player:GetAttribute("InRound")
+	reviveButton.Visible = show
+	local tokens = ClientState.get("ReviveTokens") or 0
+	reviveButton.Text = tokens > 0 and ("Revive (" .. tokens .. ")") or ("Revive " .. UIKit.robux(Config.ProductInfo.Revive.Price))
+end
+stateValue.Changed:Connect(refreshRevive)
+player:GetAttributeChangedSignal("InRound"):Connect(refreshRevive)
+ClientState.watch("ReviveTokens", refreshRevive)
+
+-- Menus --------------------------------------------------------------------------------
+local menu = UIKit.screen("Menus", 10)
+local function clear(frame: Instance)
+	for _, c in frame:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+end
+
+local trails = UIKit.panel(menu, "Trails", UDim2.fromOffset(640, 420), Vector2.new(180, 190))
+local function rebuildTrails()
+	clear(trails.Content)
+	local owned = ClientState.get("OwnedTrails") or {}
+	local equipped = ClientState.get("EquippedTrail")
+	for i, t in Config.Trails do
+		local isOwned = owned[t.Name] == true
+		UIKit.card(trails.Content, {
+			Title = t.Name,
+			Desc = isOwned and "Owned" or "Coins",
+			Price = equipped == t.Name and "EQUIPPED" or (isOwned and "Equip" or Format.short(t.Cost)),
+			Color = t.A,
+			Order = i,
+			OnBuy = function()
+				local ok, msg = Net.func("BuyTrail"):InvokeServer(t.Name)
+				UIKit.toast(msg, ok and "good" or "bad")
+			end,
+		})
+	end
+	local hasVIP = player:GetAttribute("Pass_VIP")
+	UIKit.card(trails.Content, {
+		Title = "VIP Gold",
+		Desc = "VIP only",
+		Price = equipped == "VIP Gold" and "EQUIPPED" or (hasVIP and "Equip" or UIKit.robux(Config.PassInfo.VIP.Price)),
+		Color = Color3.fromRGB(255, 205, 70),
+		Order = 99,
+		OnBuy = function()
+			if hasVIP then
+				local ok, msg = Net.func("BuyTrail"):InvokeServer("VIP Gold")
+				UIKit.toast(msg, ok and "good" or "bad")
+			else
+				UIKit.promptPass("VIP")
+			end
+		end,
+	})
+end
+ClientState.watch("OwnedTrails", rebuildTrails)
+ClientState.watch("EquippedTrail", rebuildTrails)
+
+local store = UIKit.panel(menu, "Store", UDim2.fromOffset(700, 460), Vector2.new(200, 210))
+local function rebuildStore()
+	clear(store.Content)
+	local order = 0
+	local function add(name: string, info, isPass: boolean)
+		order += 1
+		local owned = isPass and player:GetAttribute("Pass_" .. name)
+		UIKit.card(store.Content, {
+			Title = info.Title,
+			Desc = info.Desc,
+			Price = owned and "OWNED" or UIKit.robux(info.Price),
+			Color = info.Color,
+			Order = order,
+			OnBuy = function()
+				if isPass then
+					UIKit.promptPass(name)
+				else
+					UIKit.promptProduct(name)
+				end
+			end,
+		})
+	end
+	add("MeteorShower", Config.ProductInfo.MeteorShower, false)
+	add("LowGravity", Config.ProductInfo.LowGravity, false)
+	for _, name in { "VIP", "DoubleCoins", "LavaWalker", "GravityCoil", "SpeedCoil" } do
+		add(name, Config.PassInfo[name], true)
+	end
+	for _, name in { "Revive", "CoinsSmall", "CoinsLarge" } do
+		add(name, Config.ProductInfo[name], false)
+	end
+end
+rebuildStore()
+player.AttributeChanged:Connect(function(attr)
+	if attr:sub(1, 5) == "Pass_" then
+		rebuildStore()
+		rebuildTrails()
+	end
+end)
+
+UIKit.menuButton(menu, "Store", "gold", UDim2.new(0, 20, 0.42, 0), store.toggle)
+UIKit.menuButton(menu, "Trails", "accent", UDim2.new(0, 20, 0.42, 60), trails.toggle)
+
+task.spawn(function()
+	ClientState.waitLoaded()
+	if (ClientState.get("Rounds") or 0) == 0 then
+		Cinematic.playIntro("LAVA RISE", "Climb. Survive. Repeat.")
+	end
+end)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="21">
+          <Properties>
+            <string name="Name">UIKit</string>
+            <string name="Source"><![CDATA[-- UIKit: polished, consistent UI built from code (rounded panels, gradient
+-- buttons with springy hover, toasts, shop cards, purchase prompts).
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local UIKit = {}
+
+UIKit.Theme = {
+	Primary = Color3.fromRGB(255, 170, 60),
+	Accent = Color3.fromRGB(90, 200, 255),
+	Dark = Color3.fromRGB(24, 22, 38),
+	Panel = Color3.fromRGB(36, 33, 56),
+	Text = Color3.fromRGB(255, 255, 255),
+	Good = Color3.fromRGB(90, 220, 120),
+	Bad = Color3.fromRGB(240, 80, 90),
+	Gold = Color3.fromRGB(255, 205, 70),
+	Font = Enum.Font.FredokaOne,
+	BodyFont = Enum.Font.GothamBold,
+}
+
+local COLOR_NAMES = {
+	gold = "Gold",
+	good = "Good",
+	bad = "Bad",
+	accent = "Accent",
+	primary = "Primary",
+}
+
+function UIKit.setTheme(t: { [string]: any })
+	for k, v in t do
+		UIKit.Theme[k] = v
+	end
+end
+
+local function color(c: any): Color3
+	if typeof(c) == "Color3" then
+		return c
+	end
+	return UIKit.Theme[COLOR_NAMES[c or ""] or "Primary"]
+end
+UIKit.color = color
+
+-- Sounds (built into every Roblox client, no uploads needed) -------------
+local SOUNDS = {
+	click = "rbxasset://sounds/button.wav",
+	ping = "rbxasset://sounds/electronicpingshort.wav",
+	swoosh = "rbxasset://sounds/swoosh.wav",
+	land = "rbxasset://sounds/action_jump_land.mp3",
+	splash = "rbxasset://sounds/impact_water.mp3",
+}
+
+function UIKit.sound(name: string, volume: number?, pitch: number?)
+	local s = Instance.new("Sound")
+	s.SoundId = SOUNDS[name] or name
+	s.Volume = volume or 0.5
+	s.PlaybackSpeed = pitch or 1
+	s.Parent = SoundService
+	s:Play()
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	task.delay(5, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
+-- Primitives -------------------------------------------------------------
+function UIKit.corner(inst: Instance, radius: number?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 12)
+	c.Parent = inst
+	return c
+end
+
+function UIKit.stroke(inst: Instance, c: Color3?, thickness: number?, transparency: number?)
+	local s = Instance.new("UIStroke")
+	s.Color = c or Color3.new(0, 0, 0)
+	s.Thickness = thickness or 2
+	s.Transparency = transparency or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+function UIKit.gradient(inst: Instance, top: Color3, bottom: Color3, rotation: number?)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(top, bottom)
+	g.Rotation = rotation or 90
+	g.Parent = inst
+	return g
+end
+
+function UIKit.padding(inst: Instance, px: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop = UDim.new(0, px)
+	p.PaddingBottom = UDim.new(0, px)
+	p.PaddingLeft = UDim.new(0, px)
+	p.PaddingRight = UDim.new(0, px)
+	p.Parent = inst
+	return p
+end
+
+function UIKit.screen(name: string, order: number?): ScreenGui
+	local existing = playerGui:FindFirstChild(name)
+	if existing then
+		return existing :: ScreenGui
+	end
+	local g = Instance.new("ScreenGui")
+	g.Name = name
+	g.ResetOnSpawn = false
+	g.IgnoreGuiInset = true
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.DisplayOrder = order or 0
+	g.Parent = playerGui
+	return g
+end
+
+function UIKit.frame(parent: Instance, props: { [string]: any }?): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = UIKit.Theme.Panel
+	f.BorderSizePixel = 0
+	if props then
+		for k, v in props do
+			(f :: any)[k] = v
+		end
+	end
+	f.Parent = parent
+	return f
+end
+
+function UIKit.label(parent: Instance, text: string, props: { [string]: any }?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.TextColor3 = UIKit.Theme.Text
+	l.Font = UIKit.Theme.Font
+	l.TextScaled = true
+	l.Size = UDim2.fromScale(1, 1)
+	if props then
+		for k, v in props do
+			(l :: any)[k] = v
+		end
+	end
+	local s = Instance.new("UIStroke")
+	s.Thickness = 1.5
+	s.Transparency = 0.35
+	s.Parent = l
+	l.Parent = parent
+	return l
+end
+
+-- Springy gradient button.
+function UIKit.button(parent: Instance, text: string, c: any, onClick: () -> (), props: { [string]: any }?): TextButton
+	local base = color(c)
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.BackgroundColor3 = Color3.new(1, 1, 1)
+	b.Text = text
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = UIKit.Theme.Font
+	b.TextScaled = true
+	b.BorderSizePixel = 0
+	b.Size = UDim2.fromOffset(160, 50)
+	if props then
+		for k, v in props do
+			(b :: any)[k] = v
+		end
+	end
+	UIKit.corner(b, 12)
+	UIKit.gradient(b, base:Lerp(Color3.new(1, 1, 1), 0.25), base:Lerp(Color3.new(0, 0, 0), 0.2))
+	UIKit.stroke(b, base:Lerp(Color3.new(0, 0, 0), 0.55), 3)
+	local ts = Instance.new("UIStroke")
+	ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	ts.Thickness = 2
+	ts.Transparency = 0.2
+	ts.Parent = b
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0.15, 0)
+	pad.PaddingBottom = UDim.new(0.15, 0)
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.Parent = b
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	local info = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(scale, info, { Scale = 1.06 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(scale, info, { Scale = 1 }):Play()
+	end)
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, info, { Scale = 0.94 }):Play()
+	end)
+	b.Activated:Connect(function()
+		TweenService:Create(scale, info, { Scale = 1 }):Play()
+		UIKit.sound("click", 0.4)
+		onClick()
+	end)
+	b.Parent = parent
+	return b
+end
+
+-- Toasts -----------------------------------------------------------------
+local toastHolder: Frame? = nil
+function UIKit.toast(text: string, c: any?)
+	local screen = UIKit.screen("Toasts", 50)
+	if not toastHolder then
+		local h = UIKit.frame(screen, {
+			Name = "Holder",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(0, 420, 0, 300),
+			Position = UDim2.new(0.5, 0, 0, 70),
+			AnchorPoint = Vector2.new(0.5, 0),
+		})
+		local list = Instance.new("UIListLayout")
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.Padding = UDim.new(0, 6)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = h
+		toastHolder = h
+	end
+	local col = color(c or "accent")
+	local f = UIKit.frame(toastHolder :: Frame, {
+		Size = UDim2.new(1, 0, 0, 0),
+		BackgroundColor3 = UIKit.Theme.Dark,
+		BackgroundTransparency = 0.1,
+		ClipsDescendants = true,
+		LayoutOrder = math.floor(os.clock() * 100),
+	})
+	UIKit.corner(f, 10)
+	UIKit.stroke(f, col, 2)
+	UIKit.label(f, text, { TextColor3 = col, Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5) })
+	UIKit.sound("ping", 0.3, 1.2)
+	TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.new(1, 0, 0, 44) }):Play()
+	task.delay(3, function()
+		local t = TweenService:Create(f, TweenInfo.new(0.25), { Size = UDim2.new(1, 0, 0, 0) })
+		t:Play()
+		t.Completed:Wait()
+		f:Destroy()
+	end)
+end
+
+Net.event("Toast").OnClientEvent:Connect(function(text, c)
+	UIKit.toast(text, c)
+end)
+
+-- Panels -------------------------------------------------------------------
+local openPanel: any = nil
+
+export type Panel = { Frame: Frame, Content: ScrollingFrame, open: () -> (), close: () -> (), toggle: () -> (), isOpen: () -> boolean }
+
+function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vector2?): Panel
+	local frame = UIKit.frame(screen, {
+		Name = title .. "Panel",
+		Size = size or UDim2.fromOffset(620, 420),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = UIKit.Theme.Panel,
+		Visible = false,
+	})
+	UIKit.corner(frame, 18)
+	UIKit.stroke(frame, UIKit.Theme.Primary, 4)
+	UIKit.gradient(frame, UIKit.Theme.Panel:Lerp(Color3.new(1, 1, 1), 0.06), UIKit.Theme.Panel:Lerp(Color3.new(0, 0, 0), 0.25))
+	local aspect = Instance.new("UIScale")
+	aspect.Parent = frame
+
+	local header = UIKit.frame(frame, {
+		Size = UDim2.new(1, 0, 0, 56),
+		BackgroundColor3 = UIKit.Theme.Primary,
+	})
+	UIKit.corner(header, 18)
+	UIKit.gradient(header, UIKit.Theme.Primary:Lerp(Color3.new(1, 1, 1), 0.2), UIKit.Theme.Primary:Lerp(Color3.new(0, 0, 0), 0.2))
+	UIKit.label(header, title, { Size = UDim2.new(1, -120, 1, -12), Position = UDim2.fromOffset(20, 6), TextXAlignment = Enum.TextXAlignment.Left })
+
+	local content = Instance.new("ScrollingFrame")
+	content.BackgroundTransparency = 1
+	content.BorderSizePixel = 0
+	content.Size = UDim2.new(1, -24, 1, -72)
+	content.Position = UDim2.fromOffset(12, 64)
+	content.ScrollBarThickness = 6
+	content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	content.CanvasSize = UDim2.new()
+	content.Parent = frame
+	if grid then
+		local g = Instance.new("UIGridLayout")
+		g.CellSize = UDim2.fromOffset(grid.X, grid.Y)
+		g.CellPadding = UDim2.fromOffset(10, 10)
+		g.SortOrder = Enum.SortOrder.LayoutOrder
+		g.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		g.Parent = content
+	else
+		local l = Instance.new("UIListLayout")
+		l.Padding = UDim.new(0, 8)
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Parent = content
+	end
+	UIKit.padding(content, 6)
+
+	local panel: any = {}
+	panel.Frame = frame
+	panel.Content = content
+
+	function panel.isOpen()
+		return frame.Visible
+	end
+	function panel.close()
+		if not frame.Visible then
+			return
+		end
+		local t = TweenService:Create(aspect, TweenInfo.new(0.12), { Scale = 0.85 })
+		t:Play()
+		t.Completed:Wait()
+		frame.Visible = false
+		if openPanel == panel then
+			openPanel = nil
+		end
+	end
+	function panel.open()
+		if openPanel and openPanel ~= panel then
+			openPanel.close()
+		end
+		openPanel = panel
+		aspect.Scale = 0.85 * (frame:GetAttribute("FitScale") or 1)
+		frame.Visible = true
+		UIKit.sound("swoosh", 0.3)
+		TweenService:Create(aspect, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = frame:GetAttribute("FitScale") or 1 }):Play()
+	end
+	function panel.toggle()
+		if frame.Visible then
+			panel.close()
+		else
+			panel.open()
+		end
+	end
+
+	UIKit.button(header, "X", "bad", function()
+		panel.close()
+	end, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) })
+
+	-- shrink on small (phone) screens
+	local camera = workspace.CurrentCamera
+	local function fit()
+		local vp = camera.ViewportSize
+		local base = (size and size.X.Offset > 0) and size.X.Offset or 620
+		local s = math.min(1, (vp.X - 20) / base, (vp.Y - 20) / ((size and size.Y.Offset > 0) and size.Y.Offset or 420))
+		frame:SetAttribute("FitScale", s)
+		if frame.Visible then
+			aspect.Scale = s
+		end
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	fit()
+	return panel
+end
+
+-- A card for shop grids.
+function UIKit.card(parent: Instance, info: { Title: string, Desc: string?, Price: string, Color: any?, Order: number?, OnBuy: () -> () }): { Frame: Frame, Button: TextButton, Title: TextLabel }
+	local col = color(info.Color or "primary")
+	local f = UIKit.frame(parent, { BackgroundColor3 = UIKit.Theme.Dark, LayoutOrder = info.Order or 0 })
+	UIKit.corner(f, 14)
+	UIKit.stroke(f, col, 3)
+	UIKit.gradient(f, UIKit.Theme.Dark:Lerp(col, 0.18), UIKit.Theme.Dark)
+	local title = UIKit.label(f, info.Title, { Size = UDim2.new(1, -16, 0.28, 0), Position = UDim2.new(0, 8, 0.05, 0), TextColor3 = col })
+	if info.Desc then
+		UIKit.label(f, info.Desc, {
+			Size = UDim2.new(1, -16, 0.32, 0),
+			Position = UDim2.new(0, 8, 0.34, 0),
+			Font = UIKit.Theme.BodyFont,
+			TextColor3 = Color3.fromRGB(220, 220, 235),
+		})
+	end
+	local btn = UIKit.button(f, info.Price, col, info.OnBuy, { Size = UDim2.new(1, -16, 0.26, 0), Position = UDim2.new(0, 8, 0.7, 0) })
+	return { Frame = f, Button = btn, Title = title }
+end
+
+-- HUD pill showing a value (coins, stage...).
+function UIKit.pill(screen: ScreenGui, icon: string, c: any, position: UDim2, width: number?): TextLabel
+	local col = color(c)
+	local f = UIKit.frame(screen, {
+		Size = UDim2.fromOffset(width or 200, 46),
+		Position = position,
+		BackgroundColor3 = UIKit.Theme.Dark,
+		BackgroundTransparency = 0.15,
+	})
+	UIKit.corner(f, 23)
+	UIKit.stroke(f, col, 3)
+	local iconFrame = UIKit.frame(f, { Size = UDim2.fromOffset(46, 46), BackgroundColor3 = col })
+	UIKit.corner(iconFrame, 23)
+	UIKit.label(iconFrame, icon, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15) })
+	return UIKit.label(f, "0", { Size = UDim2.new(1, -62, 0.7, 0), Position = UDim2.new(0, 54, 0.15, 0), TextXAlignment = Enum.TextXAlignment.Left })
+end
+
+-- Side menu button with an emoji/short icon.
+function UIKit.menuButton(screen: ScreenGui, text: string, c: any, position: UDim2, onClick: () -> ()): TextButton
+	return UIKit.button(screen, text, c, onClick, { Size = UDim2.fromOffset(110, 52), Position = position })
+end
+
+-- Purchases ------------------------------------------------------------------
+function UIKit.promptPass(name: string)
+	local id = Config.GamePasses[name]
+	if not id or id <= 0 then
+		UIKit.toast("This pass isn't set up yet (add its ID in Config).", "bad")
+		return
+	end
+	if player:GetAttribute("Pass_" .. name) then
+		UIKit.toast("You already own this!", "good")
+		return
+	end
+	MarketplaceService:PromptGamePassPurchase(player, id)
+end
+
+function UIKit.promptProduct(name: string)
+	local id = Config.Products[name]
+	if not id or id <= 0 then
+		UIKit.toast("This item isn't set up yet (add its ID in Config).", "bad")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, id)
+end
+
+-- Price text: Robux symbol + price from Config.PassInfo / ProductInfo.
+function UIKit.robux(price: number?): string
+	return price and ("\u{E002} " .. tostring(price)) or "\u{E002} Buy"
+end
+
+-- Cinematic letterbox bars.
+local bars: { Frame }? = nil
+function UIKit.letterbox(show: boolean)
+	local screen = UIKit.screen("Letterbox", 40)
+	if not bars then
+		local top = UIKit.frame(screen, { BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.new(1, 0, 0, 0) })
+		local bottom = UIKit.frame(screen, {
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			Size = UDim2.new(1, 0, 0, 0),
+			Position = UDim2.fromScale(0, 1),
+			AnchorPoint = Vector2.new(0, 1),
+		})
+		bars = { top, bottom }
+	end
+	local h = show and UDim2.new(1, 0, 0.11, 0) or UDim2.new(1, 0, 0, 0)
+	for _, b in bars :: { Frame } do
+		TweenService:Create(b, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = h }):Play()
+	end
+end
+
+return UIKit
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="22">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+  </Item>
+</roblox>
