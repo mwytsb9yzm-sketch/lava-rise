@@ -55,4 +55,12 @@ Config.Trails = {
 	{ Name = "Obsidian", Cost = 1800, A = Color3.fromRGB(255, 90, 40), B = Color3.fromRGB(15, 10, 15) },
 }
 
+-- Free rewards (RewardsService): playtime gifts this session + 7-day login streak.
+-- Keep these well below the Robux packs so paying still feels worth it.
+Config.Rewards = {
+	Currency = "Coins",
+	Playtime = { { Minutes = 3, Amount = 30 }, { Minutes = 8, Amount = 60 }, { Minutes = 15, Amount = 100 }, { Minutes = 25, Amount = 150 }, { Minutes = 40, Amount = 250 } },
+	Daily = { 30, 50, 70, 100, 130, 170, 350 },
+}
+
 return Config

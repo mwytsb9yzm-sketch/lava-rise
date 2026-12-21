@@ -12,6 +12,8 @@ local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
+local RewardsUI = require(script.Parent.RewardsUI)
+local Guide = require(script.Parent.Guide)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -91,6 +93,11 @@ local function refresh()
 	end
 end
 stateValue.Changed:Connect(refresh)
+stateValue.Changed:Connect(function(v)
+	if v == "Results" and player:GetAttribute("InRound") then
+		UIKit.confetti(80)
+	end
+end)
 timeValue.Changed:Connect(refresh)
 refresh()
 
@@ -252,6 +259,21 @@ end)
 
 UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.38, 0), store.toggle)
 UIKit.tile(menu, "\u{2728}", "Trails", "accent", UDim2.new(0, 128, 0.38, 0), trails.toggle)
+
+RewardsUI.start(menu, UDim2.new(0, 30, 0.38, 100), "\u{1FA99}")
+
+-- Guide path to the summit for newer players during a round
+task.spawn(function()
+	while true do
+		local target = nil
+		if stateValue.Value == "Playing" and player:GetAttribute("InRound") and (ClientState.get("Rounds") or 0) <= 5 then
+			local arena = workspace:FindFirstChild("Arena")
+			target = arena and arena:FindFirstChild("TopMarker")
+		end
+		Guide.set(target, Color3.fromRGB(255, 220, 140), "\u{1F451}")
+		task.wait(0.5)
+	end
+end)
 
 task.spawn(function()
 	ClientState.waitLoaded()

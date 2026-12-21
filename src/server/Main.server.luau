@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
+local Rewards = require(Server.RewardsService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local Arena = require(Server.Arena)
@@ -78,7 +79,7 @@ local lavaValue = value("NumberValue", "LavaHeight", -3)
 local graceValue = value("IntValue", "Grace", 0)
 local mapValue = value("StringValue", "Map", "")
 
-local template = Monetization.ExtendTemplate({
+local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Wins = 0,
 	Rounds = 0,
@@ -86,7 +87,7 @@ local template = Monetization.ExtendTemplate({
 	OwnedTrails = { Smoke = true },
 	EquippedTrail = "Smoke",
 	ReviveTokens = 0,
-})
+}))
 DataService.Init(Config.DataStore, template, { "Coins", "Wins" })
 
 local toast = Net.event("Toast")
@@ -531,4 +532,5 @@ MapKit.cameraShot(2, CFrame.lookAt(Vector3.new(0, 2, 40), Vector3.new(0, 1, 0)),
 MapKit.cameraShot(3, CFrame.lookAt(Vector3.new(0, 70, -110), Vector3.new(0, 60, 0)), CFrame.lookAt(Vector3.new(0, 50, -100), Vector3.new(0, 50, 0)), 3.5, "Survive to earn coins. Don't look down.")
 
 Monetization.Init(Config)
+Rewards.Init(Config)
 print("[LavaRise] Server ready")

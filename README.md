@@ -66,3 +66,12 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - Summit light beam and floating crown mark the goal; volcano silhouettes with smoke, glowing floor cracks and heat shimmer on the lava.
 - New HUD: round chip, big countdown, lava distance meter, streak counter, tile menu, store with badges. Toasts never stack more than 4.
 - Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).
+
+## v3 changes (retention + polish)
+
+- Free **Gifts** menu: playtime gifts unlock after 2 to 40 minutes in a session, with a red badge on the tile when one is ready. Claims are checked on the server, so they can't be cheated.
+- Daily login calendar: 7-day streak with a big day-7 reward that pops up when today's reward is waiting.
+- For a player's first 5 rounds, a glowing path leads to the summit.
+- Confetti burst on big wins (finishing, escaping, surviving, rebirthing).
+- Reward amounts live in `Config.Rewards` (src/shared/Config.luau). Keep them well below your Robux packs.
+- Re-tested in the headless simulator: zero script errors; gifts can't be claimed early, twice, or with bad input; the daily reward only works once per day.
