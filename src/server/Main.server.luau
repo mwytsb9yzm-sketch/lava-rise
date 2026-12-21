@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
 local Rewards = require(Server.RewardsService)
+local Launch = require(Server.LaunchService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local Arena = require(Server.Arena)
@@ -79,7 +80,7 @@ local lavaValue = value("NumberValue", "LavaHeight", -3)
 local graceValue = value("IntValue", "Grace", 0)
 local mapValue = value("StringValue", "Map", "")
 
-local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
+local template = Launch.ExtendTemplate(Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Wins = 0,
 	Rounds = 0,
@@ -87,7 +88,7 @@ local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	OwnedTrails = { Smoke = true },
 	EquippedTrail = "Smoke",
 	ReviveTokens = 0,
-}))
+})))
 DataService.Init(Config.DataStore, template, { "Coins", "Wins" })
 
 local toast = Net.event("Toast")
@@ -360,6 +361,7 @@ task.spawn(function()
 			if hum and hum.Health > 0 then
 				participants[p] = true
 				p:SetAttribute("InRound", true)
+				Launch.funnel(p, 3, "Played a round")
 				p:SetAttribute("LavaSaveUsed", false)
 				p.Character:PivotTo(CFrame.new(arena.Spawns[(i - 1) % #arena.Spawns + 1]))
 				DataService.Increment(p, "Rounds", 1)
@@ -427,6 +429,12 @@ task.spawn(function()
 					local coins = (Config.SurviveCoins + streak * Config.StreakBonus) * coinMult(p)
 					DataService.Increment(p, "Coins", coins)
 					toast:FireClient(p, "You survived!  +" .. coins .. " coins (streak " .. streak .. ")", "gold")
+					Launch.badge(p, "Survivor")
+					Launch.funnel(p, 4, "Survived a round")
+					Launch.economy(p, true, coins, "Gameplay", "Survive")
+					if streak >= 5 then
+						Launch.badge(p, "Streak5")
+					end
 				else
 					DataService.Set(p, "Streak", 0)
 				end
@@ -533,4 +541,5 @@ MapKit.cameraShot(3, CFrame.lookAt(Vector3.new(0, 70, -110), Vector3.new(0, 60, 
 
 Monetization.Init(Config)
 Rewards.Init(Config)
+Launch.Init(Config)
 print("[LavaRise] Server ready")

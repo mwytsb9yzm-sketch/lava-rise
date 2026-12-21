@@ -14,6 +14,7 @@ local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
 local RewardsUI = require(script.Parent.RewardsUI)
 local Guide = require(script.Parent.Guide)
+local SettingsUI = require(script.Parent.SettingsUI)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -260,6 +261,7 @@ end)
 UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.38, 0), store.toggle)
 UIKit.tile(menu, "\u{2728}", "Trails", "accent", UDim2.new(0, 128, 0.38, 0), trails.toggle)
 
+SettingsUI.start(menu)
 RewardsUI.start(menu, UDim2.new(0, 30, 0.38, 100), "\u{1FA99}")
 
 -- Guide path to the summit for newer players during a round
